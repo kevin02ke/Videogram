@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/media_service.dart';
+import 'close_friends_screen.dart';
 import 'package:video_player/video_player.dart';
 
 class StoryComposerScreen extends StatefulWidget {
@@ -79,6 +80,12 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
         ],
         onChanged: busy ? null : (value) => setState(() => audience = value ?? 'followers'),
       ),
+      if (audience == 'close_friends') ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(onPressed: busy ? null : () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const CloseFriendsScreen())),
+          icon: const Icon(Icons.people_outline), label: const Text('Manage close friends')),
+      ],
       const SizedBox(height: 12),
       const Text('Stories disappear automatically after 24 hours.',
         style: TextStyle(color: Colors.white60)),
