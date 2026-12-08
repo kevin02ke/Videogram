@@ -4,7 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import '../services/post_service.dart';
 
 class CreatePostScreen extends StatefulWidget {
-  const CreatePostScreen({super.key});
+  const CreatePostScreen({super.key, this.onPublished});
+  final VoidCallback? onPublished;
   @override
   State<CreatePostScreen> createState() => _CreatePostScreenState();
 }
@@ -45,6 +46,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       if (!mounted) return;
       caption.clear();
       setState(() => image = null);
+      widget.onPublished?.call();
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your post has been published.')));
     } catch (_) {
       if (mounted) setState(() => error = 'Publishing failed. Check your connection and try again.');
