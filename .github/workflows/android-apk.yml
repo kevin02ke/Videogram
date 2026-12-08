@@ -26,6 +26,8 @@ jobs:
         run: flutter pub get
       - name: Analyze Dart code
         run: flutter analyze
+      - name: Run Flutter tests
+        run: flutter test
       - name: Build debug APK
         run: |
           flutter build apk --debug \
