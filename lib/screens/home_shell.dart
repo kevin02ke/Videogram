@@ -5,6 +5,7 @@ import '../widgets/post_card.dart';
 import 'feed_screen.dart';
 import 'create_post_screen.dart';
 import 'discover_screen.dart';
+import 'reels_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -16,20 +17,19 @@ class _HomeShellState extends State<HomeShell> {
   int feedVersion = 0;
   int profileVersion = 0;
   int activityVersion = 0;
+  int reelsVersion = 0;
 
   void selectTab(int value) {
     setState(() {
       index = value;
-      if (value == 3) activityVersion++;
-      if (value == 4) profileVersion++;
+      if (value == 2) reelsVersion++;
+      if (value == 4) activityVersion++;
+      if (value == 5) profileVersion++;
     });
   }
 
   void postPublished() {
-    setState(() {
-      feedVersion++;
-      profileVersion++;
-    });
+    setState(() { feedVersion++; profileVersion++; });
   }
 
   @override
@@ -37,6 +37,7 @@ class _HomeShellState extends State<HomeShell> {
     final screens = [
       FeedScreen(key: ValueKey(feedVersion)),
       const DiscoverScreen(),
+      ReelsScreen(key: ValueKey(reelsVersion)),
       CreatePostScreen(onPublished: postPublished),
       _ActivityScreen(key: ValueKey(activityVersion)),
       _ProfileScreen(key: ValueKey(profileVersion)),
@@ -50,6 +51,7 @@ class _HomeShellState extends State<HomeShell> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Discover'),
+          NavigationDestination(icon: Icon(Icons.video_collection_outlined), selectedIcon: Icon(Icons.video_collection), label: 'Reels'),
           NavigationDestination(icon: Icon(Icons.add_circle_outline), selectedIcon: Icon(Icons.add_circle), label: 'Create'),
           NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications), label: 'Activity'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
@@ -80,9 +82,7 @@ class _ActivityScreenState extends State<_ActivityScreen> {
       child: FutureBuilder<List<Map<String, dynamic>>>(
         future: activity,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
           if (snapshot.hasError) return ListView(children: const [
             SizedBox(height: 120), Center(child: Text('Could not load activity. Pull to retry.'))]);
           final items = snapshot.data ?? [];
@@ -95,8 +95,7 @@ class _ActivityScreenState extends State<_ActivityScreen> {
               leading: const CircleAvatar(child: Icon(Icons.notifications_active_outlined)),
               title: Text(item['title']?.toString() ?? 'Videogram update'),
               subtitle: Text(item['body']?.toString() ?? ''),
-              trailing: item['is_read'] == false
-                ? const Icon(Icons.circle, size: 9, color: Color(0xFFFF3158)) : null,
+              trailing: item['is_read'] == false ? const Icon(Icons.circle, size: 9, color: Color(0xFFFF3158)) : null,
             );
           });
         },
@@ -113,7 +112,6 @@ class _ProfileScreenState extends State<_ProfileScreen> {
   late Future<Map<String, dynamic>?> profile;
   late Future<List<Map<String, dynamic>>> posts;
   String get currentUserId => Supabase.instance.client.auth.currentUser!.id;
-
   @override
   void initState() {
     super.initState();
@@ -127,25 +125,23 @@ class _ProfileScreenState extends State<_ProfileScreen> {
     final bio = TextEditingController(text: data['bio']?.toString() ?? '');
     final website = TextEditingController(text: data['website']?.toString() ?? '');
     final formKey = GlobalKey<FormState>();
-    final save = await showDialog<bool>(context: context, builder: (dialogContext) =>
-      AlertDialog(
-        title: const Text('Edit profile'),
-        content: SingleChildScrollView(child: Form(key: formKey, child: Column(
-          mainAxisSize: MainAxisSize.min, children: [
-            TextFormField(controller: username, decoration: const InputDecoration(labelText: 'Username'),
-              validator: (value) => (value ?? '').trim().length < 3 ? 'At least 3 characters' : null),
-            TextField(controller: fullName, decoration: const InputDecoration(labelText: 'Full name')),
-            TextField(controller: bio, maxLines: 3, decoration: const InputDecoration(labelText: 'Bio')),
-            TextField(controller: website, decoration: const InputDecoration(labelText: 'Website')),
-          ],
-        ))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () {
-            if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true);
-          }, child: const Text('Save')),
+    final save = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Edit profile'),
+      content: SingleChildScrollView(child: Form(key: formKey, child: Column(
+        mainAxisSize: MainAxisSize.min, children: [
+          TextFormField(controller: username, decoration: const InputDecoration(labelText: 'Username'),
+            validator: (value) => (value ?? '').trim().length < 3 ? 'At least 3 characters' : null),
+          TextField(controller: fullName, decoration: const InputDecoration(labelText: 'Full name')),
+          TextField(controller: bio, maxLines: 3, decoration: const InputDecoration(labelText: 'Bio')),
+          TextField(controller: website, decoration: const InputDecoration(labelText: 'Website')),
         ],
-      ));
+      ))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () { if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true); },
+          child: const Text('Save')),
+      ],
+    ));
     if (save == true) {
       try {
         await PostService.instance.updateProfile(username: username.text,
@@ -165,24 +161,18 @@ class _ProfileScreenState extends State<_ProfileScreen> {
     body: FutureBuilder<Map<String, dynamic>?>(
       future: profile,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
+        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         final data = snapshot.data ?? {};
         final username = data['username']?.toString()
           ?? Supabase.instance.client.auth.currentUser?.email?.split('@').first ?? 'Creator';
         return ListView(padding: const EdgeInsets.all(24), children: [
           CircleAvatar(radius: 42, backgroundColor: const Color(0xFFFF3158),
-            backgroundImage: data['photo_url'] is String
-              ? NetworkImage(data['photo_url'] as String) : null,
-            child: data['photo_url'] == null
-              ? Text(username.isNotEmpty ? username[0].toUpperCase() : 'V',
-                  style: const TextStyle(fontSize: 28)) : null),
+            backgroundImage: data['photo_url'] is String ? NetworkImage(data['photo_url'] as String) : null,
+            child: data['photo_url'] == null ? Text(username.isNotEmpty ? username[0].toUpperCase() : 'V',
+              style: const TextStyle(fontSize: 28)) : null),
           const SizedBox(height: 16),
-          Center(child: Text('@$username',
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
-          if ((data['full_name'] ?? '').toString().isNotEmpty)
-            Center(child: Text(data['full_name'].toString())),
+          Center(child: Text('@$username', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
+          if ((data['full_name'] ?? '').toString().isNotEmpty) Center(child: Text(data['full_name'].toString())),
           const SizedBox(height: 18),
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
             _ProfileStat(value: data['posts_count'], label: 'Posts'),
@@ -204,10 +194,8 @@ class _ProfileScreenState extends State<_ProfileScreen> {
           FutureBuilder<List<Map<String, dynamic>>>(
             future: posts,
             builder: (context, postSnapshot) {
-              if (postSnapshot.connectionState == ConnectionState.waiting) {
-                return const Padding(padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()));
-              }
+              if (postSnapshot.connectionState == ConnectionState.waiting) return const Padding(
+                padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
               if (postSnapshot.hasError) return const Text('Could not load your posts.');
               final items = postSnapshot.data ?? [];
               if (items.isEmpty) return const Text('Your published posts will appear here.');
