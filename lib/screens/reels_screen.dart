@@ -72,7 +72,8 @@ class _ReelComposerScreenState extends State<ReelComposerScreen> {
 }
 
 class ReelsScreen extends StatefulWidget {
-  const ReelsScreen({super.key});
+  const ReelsScreen({super.key, this.active = true});
+  final bool active;
   @override
   State<ReelsScreen> createState() => _ReelsScreenState();
 }
@@ -126,7 +127,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
           onPageChanged: (value) => setState(() => activeIndex = value),
           itemBuilder: (context, index) => _ReelPage(
             key: ValueKey(reels[index]['id']),
-            reel: reels[index], active: index == activeIndex,
+            reel: reels[index], active: widget.active && index == activeIndex,
             onComments: () => _showComments(reels[index]),
           ),
         );
@@ -260,7 +261,8 @@ class _ReelPageState extends State<_ReelPage> {
         else
           const Center(child: CircularProgressIndicator()),
         if (showControls && initialized)
-          const Center(child: Icon(Icons.play_circle_outline, size: 72, color: Colors.white70)),
+          Center(child: Icon(controller.value.isPlaying ? Icons.pause_circle_outline : Icons.play_circle_outline,
+            size: 72, color: Colors.white70)),
         Positioned(left: 16, right: 88, bottom: 26, child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('@$author', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
