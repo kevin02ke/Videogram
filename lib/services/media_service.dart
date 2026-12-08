@@ -80,9 +80,9 @@ class MediaService {
       .gt('expires_at', DateTime.now().toUtc().toIso8601String())
       .order('created_at', ascending: true).limit(150);
     final stories = List<Map<String, dynamic>>.from(rows);
-    for (final story in stories) {
+    await Future.wait(stories.map((story) async {
       story['signed_media_url'] = await signedUrl(story['storage_path'].toString());
-    }
+    }));
     return stories;
   }
 
@@ -136,10 +136,10 @@ class MediaService {
     final reels = List<Map<String, dynamic>>.from(rows);
     final liked = await client.from('reel_likes').select('reel_id').eq('user_id', userId);
     final likedIds = liked.map((row) => row['reel_id'].toString()).toSet();
-    for (final reel in reels) {
+    await Future.wait(reels.map((reel) async {
       reel['viewer_liked'] = likedIds.contains(reel['id'].toString());
       reel['signed_video_url'] = await signedUrl(reel['storage_path'].toString());
-    }
+    }));
     return reels;
   }
 
