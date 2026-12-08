@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/post_service.dart';
+import '../widgets/post_card.dart';
 import 'feed_screen.dart';
 import 'create_post_screen.dart';
 import 'discover_screen.dart';
-import '../services/post_service.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -92,10 +93,14 @@ class _ProfileScreen extends StatefulWidget {
 }
 class _ProfileScreenState extends State<_ProfileScreen> {
   late Future<Map<String, dynamic>?> profile;
+  late Future<List<Map<String, dynamic>>> posts;
+  String get currentUserId => Supabase.instance.client.auth.currentUser!.id;
+
   @override
   void initState() {
     super.initState();
-    profile = PostService.instance.loadProfile(Supabase.instance.client.auth.currentUser!.id);
+    profile = PostService.instance.loadProfile(currentUserId);
+    posts = PostService.instance.loadUserPosts(currentUserId);
   }
 
   Future<void> editProfile(Map<String, dynamic> data) async {
@@ -127,8 +132,7 @@ class _ProfileScreenState extends State<_ProfileScreen> {
       try {
         await PostService.instance.updateProfile(username: username.text,
           fullName: fullName.text, bio: bio.text, website: website.text);
-        if (mounted) setState(() => profile = PostService.instance.loadProfile(
-          Supabase.instance.client.auth.currentUser!.id));
+        if (mounted) setState(() => profile = PostService.instance.loadProfile(currentUserId));
       } catch (_) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not save profile. Check username availability.')));
@@ -176,6 +180,22 @@ class _ProfileScreenState extends State<_ProfileScreen> {
           const SizedBox(height: 12),
           OutlinedButton.icon(onPressed: () => Supabase.instance.client.auth.signOut(),
             icon: const Icon(Icons.logout), label: const Text('Sign out')),
+          const SizedBox(height: 24),
+          const Text('Your posts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: posts,
+            builder: (context, postSnapshot) {
+              if (postSnapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()));
+              }
+              if (postSnapshot.hasError) return const Text('Could not load your posts.');
+              final items = postSnapshot.data ?? [];
+              if (items.isEmpty) return const Text('Your published posts will appear here.');
+              return Column(children: items.map((post) => PostCard(post: post)).toList());
+            },
+          ),
         ]);
       },
     ),
