@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'feed_screen.dart';
+import 'create_post_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -14,7 +15,7 @@ class _HomeShellState extends State<HomeShell> {
     final screens = [
       const FeedScreen(),
       const _Placeholder(icon: Icons.explore_outlined, title: 'Discover', message: 'Find creators and videos.'),
-      const _Placeholder(icon: Icons.add_box_outlined, title: 'Create', message: 'Publishing tools are coming in the next build step.'),
+      const CreatePostScreen(),
       const _Placeholder(icon: Icons.notifications_none, title: 'Activity', message: 'Your likes, follows and updates will appear here.'),
       const _ProfileScreen(),
     ];
