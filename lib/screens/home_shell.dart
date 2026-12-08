@@ -10,12 +10,13 @@ class HomeShell extends StatefulWidget {
 }
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
+  int feedVersion = 0;
   @override
   Widget build(BuildContext context) {
     final screens = [
-      const FeedScreen(),
+      FeedScreen(key: ValueKey(feedVersion)),
       const _Placeholder(icon: Icons.explore_outlined, title: 'Discover', message: 'Find creators and videos.'),
-      const CreatePostScreen(),
+      CreatePostScreen(onPublished: () => setState(() => feedVersion++)),
       const _Placeholder(icon: Icons.notifications_none, title: 'Activity', message: 'Your likes, follows and updates will appear here.'),
       const _ProfileScreen(),
     ];
