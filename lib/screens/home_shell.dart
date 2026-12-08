@@ -14,20 +14,38 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
   int feedVersion = 0;
+  int profileVersion = 0;
+  int activityVersion = 0;
+
+  void selectTab(int value) {
+    setState(() {
+      index = value;
+      if (value == 3) activityVersion++;
+      if (value == 4) profileVersion++;
+    });
+  }
+
+  void postPublished() {
+    setState(() {
+      feedVersion++;
+      profileVersion++;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final screens = [
       FeedScreen(key: ValueKey(feedVersion)),
       const DiscoverScreen(),
-      CreatePostScreen(onPublished: () => setState(() => feedVersion++)),
-      const _ActivityScreen(),
-      const _ProfileScreen(),
+      CreatePostScreen(onPublished: postPublished),
+      _ActivityScreen(key: ValueKey(activityVersion)),
+      _ProfileScreen(key: ValueKey(profileVersion)),
     ];
     return Scaffold(
       body: IndexedStack(index: index, children: screens),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
-        onDestinationSelected: (value) => setState(() => index = value),
+        onDestinationSelected: selectTab,
         backgroundColor: const Color(0xFF11141C),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
@@ -41,7 +59,7 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 class _ActivityScreen extends StatefulWidget {
-  const _ActivityScreen();
+  const _ActivityScreen({super.key});
   @override
   State<_ActivityScreen> createState() => _ActivityScreenState();
 }
@@ -87,7 +105,7 @@ class _ActivityScreenState extends State<_ActivityScreen> {
 }
 
 class _ProfileScreen extends StatefulWidget {
-  const _ProfileScreen();
+  const _ProfileScreen({super.key});
   @override
   State<_ProfileScreen> createState() => _ProfileScreenState();
 }
