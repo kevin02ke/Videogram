@@ -21,7 +21,7 @@ Videogram is a Flutter Android social video application backed by Supabase. PayH
 
 ### Phase 2 — Stories and Reels
 - Photo and video stories with 24-hour expiry
-- Story audience choices: public, followers and close friends
+- Story audience choices: public, followers and close friends, with an in-app close-friends list manager
 - Story viewing records, creator viewer list and owner deletion
 - Private Supabase Storage for story/reel media, with database-backed audience checks
 - Full-screen vertical Reels feed with video playback, pause/resume and page-aware autoplay
