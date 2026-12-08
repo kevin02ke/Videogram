@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'feed_screen.dart';
 import 'create_post_screen.dart';
+import 'discover_screen.dart';
+import '../services/post_service.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -15,15 +17,18 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final screens = [
       FeedScreen(key: ValueKey(feedVersion)),
-      const _Placeholder(icon: Icons.explore_outlined, title: 'Discover', message: 'Find creators and videos.'),
+      const DiscoverScreen(),
       CreatePostScreen(onPublished: () => setState(() => feedVersion++)),
-      const _Placeholder(icon: Icons.notifications_none, title: 'Activity', message: 'Your likes, follows and updates will appear here.'),
+      const _ActivityScreen(),
       const _ProfileScreen(),
     ];
     return Scaffold(
       body: IndexedStack(index: index, children: screens),
-      bottomNavigationBar: NavigationBar(selectedIndex: index, onDestinationSelected: (v) => setState(() => index = v),
-        backgroundColor: const Color(0xFF11141C), destinations: const [
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: (value) => setState(() => index = value),
+        backgroundColor: const Color(0xFF11141C),
+        destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Discover'),
           NavigationDestination(icon: Icon(Icons.add_circle_outline), selectedIcon: Icon(Icons.add_circle), label: 'Create'),
@@ -33,31 +38,156 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 }
-class _ProfileScreen extends StatelessWidget {
+
+class _ActivityScreen extends StatefulWidget {
+  const _ActivityScreen();
+  @override
+  State<_ActivityScreen> createState() => _ActivityScreenState();
+}
+class _ActivityScreenState extends State<_ActivityScreen> {
+  late Future<List<Map<String, dynamic>>> activity;
+  @override
+  void initState() { super.initState(); activity = PostService.instance.loadActivity(); }
+  Future<void> refresh() async {
+    final next = PostService.instance.loadActivity();
+    setState(() => activity = next);
+    await next;
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Activity'),
+      actions: [IconButton(onPressed: refresh, icon: const Icon(Icons.refresh))]),
+    body: RefreshIndicator(onRefresh: refresh,
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: activity,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) return ListView(children: const [
+            SizedBox(height: 120), Center(child: Text('Could not load activity. Pull to retry.'))]);
+          final items = snapshot.data ?? [];
+          if (items.isEmpty) return ListView(children: const [
+            SizedBox(height: 120), Center(child: Icon(Icons.notifications_none, size: 48)),
+            SizedBox(height: 12), Center(child: Text('You are all caught up.'))]);
+          return ListView.builder(itemCount: items.length, itemBuilder: (context, index) {
+            final item = items[index];
+            return ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.notifications_active_outlined)),
+              title: Text(item['title']?.toString() ?? 'Videogram update'),
+              subtitle: Text(item['body']?.toString() ?? ''),
+              trailing: item['is_read'] == false
+                ? const Icon(Icons.circle, size: 9, color: Color(0xFFFF3158)) : null,
+            );
+          });
+        },
+      )),
+  );
+}
+
+class _ProfileScreen extends StatefulWidget {
   const _ProfileScreen();
   @override
-  Widget build(BuildContext context) {
-    final user = Supabase.instance.client.auth.currentUser;
-    final username = user?.userMetadata?['username']?.toString() ?? user?.email?.split('@').first ?? 'Creator';
-    return Scaffold(appBar: AppBar(title: const Text('Profile')),
-      body: Padding(padding: const EdgeInsets.all(24), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        CircleAvatar(radius: 38, backgroundColor: const Color(0xFFFF3158),
-          child: Text(username.isNotEmpty ? username[0].toUpperCase() : 'V', style: const TextStyle(fontSize: 28))),
-        const SizedBox(height: 16), Text('@$username', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 6), Text(user?.email ?? '', style: const TextStyle(color: Colors.white60)),
-        const Spacer(), OutlinedButton.icon(onPressed: () => Supabase.instance.client.auth.signOut(),
-          icon: const Icon(Icons.logout), label: const Text('Sign out')),
-      ])));
-  }
+  State<_ProfileScreen> createState() => _ProfileScreenState();
 }
-class _Placeholder extends StatelessWidget {
-  const _Placeholder({required this.icon, required this.title, required this.message});
-  final IconData icon; final String title; final String message;
+class _ProfileScreenState extends State<_ProfileScreen> {
+  late Future<Map<String, dynamic>?> profile;
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title)),
-    body: Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: 56, color: const Color(0xFFFF3158)), const SizedBox(height: 16),
-      Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8), Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)),
-    ]))));
+  void initState() {
+    super.initState();
+    profile = PostService.instance.loadProfile(Supabase.instance.client.auth.currentUser!.id);
+  }
+
+  Future<void> editProfile(Map<String, dynamic> data) async {
+    final username = TextEditingController(text: data['username']?.toString() ?? '');
+    final fullName = TextEditingController(text: data['full_name']?.toString() ?? '');
+    final bio = TextEditingController(text: data['bio']?.toString() ?? '');
+    final website = TextEditingController(text: data['website']?.toString() ?? '');
+    final formKey = GlobalKey<FormState>();
+    final save = await showDialog<bool>(context: context, builder: (dialogContext) =>
+      AlertDialog(
+        title: const Text('Edit profile'),
+        content: SingleChildScrollView(child: Form(key: formKey, child: Column(
+          mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(controller: username, decoration: const InputDecoration(labelText: 'Username'),
+              validator: (value) => (value ?? '').trim().length < 3 ? 'At least 3 characters' : null),
+            TextField(controller: fullName, decoration: const InputDecoration(labelText: 'Full name')),
+            TextField(controller: bio, maxLines: 3, decoration: const InputDecoration(labelText: 'Bio')),
+            TextField(controller: website, decoration: const InputDecoration(labelText: 'Website')),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true);
+          }, child: const Text('Save')),
+        ],
+      ));
+    if (save == true) {
+      try {
+        await PostService.instance.updateProfile(username: username.text,
+          fullName: fullName.text, bio: bio.text, website: website.text);
+        if (mounted) setState(() => profile = PostService.instance.loadProfile(
+          Supabase.instance.client.auth.currentUser!.id));
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save profile. Check username availability.')));
+      }
+    }
+    username.dispose(); fullName.dispose(); bio.dispose(); website.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Profile')),
+    body: FutureBuilder<Map<String, dynamic>?>(
+      future: profile,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final data = snapshot.data ?? {};
+        final username = data['username']?.toString()
+          ?? Supabase.instance.client.auth.currentUser?.email?.split('@').first ?? 'Creator';
+        return ListView(padding: const EdgeInsets.all(24), children: [
+          CircleAvatar(radius: 42, backgroundColor: const Color(0xFFFF3158),
+            backgroundImage: data['photo_url'] is String
+              ? NetworkImage(data['photo_url'] as String) : null,
+            child: data['photo_url'] == null
+              ? Text(username.isNotEmpty ? username[0].toUpperCase() : 'V',
+                  style: const TextStyle(fontSize: 28)) : null),
+          const SizedBox(height: 16),
+          Center(child: Text('@$username',
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
+          if ((data['full_name'] ?? '').toString().isNotEmpty)
+            Center(child: Text(data['full_name'].toString())),
+          const SizedBox(height: 18),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            _ProfileStat(value: data['posts_count'], label: 'Posts'),
+            _ProfileStat(value: data['followers_count'], label: 'Followers'),
+            _ProfileStat(value: data['following_count'], label: 'Following'),
+          ]),
+          if ((data['bio'] ?? '').toString().isNotEmpty) ...[
+            const SizedBox(height: 16), Text(data['bio'].toString(), textAlign: TextAlign.center),
+          ],
+          const SizedBox(height: 20),
+          OutlinedButton.icon(onPressed: () => editProfile(data),
+            icon: const Icon(Icons.edit_outlined), label: const Text('Edit profile')),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(onPressed: () => Supabase.instance.client.auth.signOut(),
+            icon: const Icon(Icons.logout), label: const Text('Sign out')),
+        ]);
+      },
+    ),
+  );
+}
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat({required this.value, required this.label});
+  final dynamic value;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Text(value?.toString() ?? '0', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+    Text(label, style: const TextStyle(color: Colors.white60)),
+  ]);
 }
