@@ -135,7 +135,7 @@ class _StoryTrayState extends State<StoryTray> {
         entries.addAll(grouped.entries);
         return ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12),
           children: [
-            _StoryBubble(label: 'Your story', imageUrl: null, add: true, onTap: compose),
+            _StoryBubble(label: 'Add story', imageUrl: null, add: true, onTap: compose),
             ...entries.map((entry) {
               final first = entry.value.last;
               final isOwn = entry.key == ownId;
@@ -214,7 +214,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
     }
   }
   void previous() {
-    if (index > 0) setState(() => index--);
+    if (index > 0) {
+      setState(() => index--);
+      _record();
+    }
   }
 
   Future<void> showViewers() async {
@@ -261,9 +264,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
         },
         child: Stack(fit: StackFit.expand, children: [
           if (video)
-            _StoryVideo(url: story['signed_media_url'].toString())
+            _StoryVideo(key: ValueKey(story['id']), url: story['signed_media_url'].toString())
           else
-            Image.network(story['signed_media_url'].toString(), fit: BoxFit.contain,
+            Image.network(story['signed_media_url'].toString(), key: ValueKey(story['id']), fit: BoxFit.contain,
               errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, size: 56))),
           SafeArea(child: Column(children: [
             Padding(padding: const EdgeInsets.all(10), child: Row(children: [
