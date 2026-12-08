@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/media_service.dart';
+import 'package:video_player/video_player.dart';
 
 class StoryComposerScreen extends StatefulWidget {
   const StoryComposerScreen({super.key});
@@ -303,7 +304,24 @@ class _StoryVideo extends StatefulWidget {
   State<_StoryVideo> createState() => _StoryVideoState();
 }
 class _StoryVideoState extends State<_StoryVideo> {
+  late final VideoPlayerController controller;
+  bool ready = false;
   @override
-  Widget build(BuildContext context) => const Center(
-    child: Icon(Icons.play_circle_outline, color: Colors.white, size: 72));
+  void initState() {
+    super.initState();
+    controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    controller.initialize().then((_) {
+      if (!mounted) return;
+      controller.setLooping(false);
+      controller.play();
+      setState(() => ready = true);
+    }).catchError((_) {});
+  }
+  @override
+  void dispose() { controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => ready
+    ? Center(child: AspectRatio(aspectRatio: controller.value.aspectRatio,
+        child: VideoPlayer(controller)))
+    : const Center(child: CircularProgressIndicator());
 }
