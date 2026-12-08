@@ -8,16 +8,25 @@ Videogram is a Flutter Android social video application backed by Supabase. PayH
 - PayHero for M-Pesa payment initiation and callback processing
 - GitHub for source control and GitHub Actions APK builds
 
-## Current Phase 1 app
+## Implemented app phases
+
+### Phase 1 — Core social app
 - Supabase email/password registration and sign-in, including password reset
-- Five-tab navigation: Home, Discover, Create, Activity and Profile
+- Home, Discover, Create, Activity and Profile navigation
 - Supabase-backed feed with photo and text publishing
-- Public media upload to the existing `Videogram` Storage bucket
 - Persisted post likes and comment threads
 - Creator search, public follows and private-account follow requests
-- Activity notifications from the existing database triggers
-- Editable profile details, profile counts and creator post history
+- Activity notifications, editable profile details and creator post history
 - Database-backed post, like, comment and follow counts
+
+### Phase 2 — Stories and Reels
+- Photo and video stories with 24-hour expiry
+- Story audience choices: public, followers and close friends
+- Story viewing records, creator viewer list and owner deletion
+- Private Supabase Storage for story/reel media, with database-backed audience checks
+- Full-screen vertical Reels feed with video playback, pause/resume and page-aware autoplay
+- Reel upload, captions, hashtag extraction, likes and comments
+- Database triggers maintain reel like/comment counters
 
 ## Run locally
 ```bash
@@ -34,5 +43,5 @@ The workflow analyzes Dart code, runs Flutter tests, builds a debug APK, and upl
 
 Never put the Supabase service-role key, PayHero Basic Auth token, or webhook secret in the mobile app or repository. PayHero credentials remain in Supabase Edge Function secrets.
 
-## Later phases
-Stories, reels, advanced creator tools, messaging, calls, wallet, rewards, tournaments, PayHero checkout UI, and release signing will be implemented in their planned phases. Signed release APK/AAB configuration and Play Store preparation are later release tasks.
+## Planned phases
+Messaging, calls, wallet, creator rewards, tournaments, PayHero checkout UI, release signing and Play Store preparation remain in later phases.
