@@ -48,6 +48,23 @@ class MediaService {
   Future<String> signedUrl(String path) =>
     client.storage.from(bucket).createSignedUrl(path, 3600);
 
+
+  Future<List<Map<String, dynamic>>> loadCloseFriends() async {
+    final rows = await client.from('close_friends')
+      .select('friend_id, profiles!close_friends_friend_id_fkey(id, username, full_name, photo_url)')
+      .eq('owner_id', userId).order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> addCloseFriend(String friendId) async {
+    await client.from('close_friends').insert({'owner_id': userId, 'friend_id': friendId});
+  }
+
+  Future<void> removeCloseFriend(String friendId) async {
+    await client.from('close_friends').delete()
+      .eq('owner_id', userId).eq('friend_id', friendId);
+  }
+
   Future<void> createStory({required XFile file, required bool video,
       String? caption, String audience = 'followers'}) async {
     final creator = await _creator();
