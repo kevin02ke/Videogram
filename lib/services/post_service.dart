@@ -11,7 +11,10 @@ class PostService {
     final result = await client.from('posts')
       .select('id, author_id, caption, media_urls, media_type, like_count, comment_count, created_at, profiles(username, photo_url, verified_badge)')
       .eq('status', 'active').order('created_at', ascending: false).limit(40);
-    final posts = List<Map<String, dynamic>>.from(result);
+    return _attachViewerLikes(List<Map<String, dynamic>>.from(result));
+  }
+
+  Future<List<Map<String, dynamic>>> _attachViewerLikes(List<Map<String, dynamic>> posts) async {
     if (posts.isEmpty) return posts;
     final ids = posts.map((post) => post['id'].toString()).toList();
     final likes = await client.from('post_likes').select('post_id')
@@ -106,10 +109,10 @@ class PostService {
 
   Future<List<Map<String, dynamic>>> loadUserPosts(String profileId) async {
     final rows = await client.from('posts')
-      .select('id, author_id, caption, media_urls, media_type, like_count, comment_count, created_at')
+      .select('id, author_id, caption, media_urls, media_type, like_count, comment_count, created_at, profiles(username, photo_url, verified_badge)')
       .eq('author_id', profileId).eq('status', 'active')
       .order('created_at', ascending: false).limit(60);
-    return List<Map<String, dynamic>>.from(rows);
+    return _attachViewerLikes(List<Map<String, dynamic>>.from(rows));
   }
 
   Future<void> updateProfile({required String username, required String fullName,
