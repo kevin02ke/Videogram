@@ -18,7 +18,7 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       final auth = Supabase.instance.client.auth;
       if (signUp) {
-        if (username.text.trim().length < 3) throw const AuthException('Username must be at least 3 characters.');
+        if (username.text.trim().length < 3) throw AuthException('Username must be at least 3 characters.');
         final result = await auth.signUp(email: email.text.trim(), password: password.text,
           data: {'username': username.text.trim()});
         if (result.session == null && mounted) setState(() => notice = 'Check your email to confirm your account.');
