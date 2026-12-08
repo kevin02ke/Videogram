@@ -5,6 +5,9 @@ on:
     branches:
       - main
       - videogram-from-scratch
+concurrency:
+  group: videogram-android-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
