@@ -301,7 +301,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
 }
 
 class _StoryVideo extends StatefulWidget {
-  const _StoryVideo({required this.url});
+  const _StoryVideo({super.key, required this.url});
   final String url;
   @override
   State<_StoryVideo> createState() => _StoryVideoState();
