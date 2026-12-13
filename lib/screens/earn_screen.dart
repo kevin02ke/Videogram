@@ -281,7 +281,9 @@ class _TournamentTab extends StatelessWidget {
             const SizedBox(height: 10),
             Align(alignment: Alignment.centerRight, child: reg != null
               ? Chip(label: Text(reg == 'approved' ? 'Registered' : reg))
-              : FilledButton.tonal(onPressed: () => onRegister(t), child: Text(t['approval_required'] == true ? 'Request to join' : 'Join tournament'))),
+              : fee > 0
+                ? const Chip(avatar: Icon(Icons.lock_outline, size: 16), label: Text('Paid entry — payment setup required'))
+                : FilledButton.tonal(onPressed: () => onRegister(t), child: Text(t['approval_required'] == true ? 'Request to join' : 'Join tournament'))),
           ])));
         });
       });
