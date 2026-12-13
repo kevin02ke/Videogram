@@ -6,6 +6,7 @@ import 'feed_screen.dart';
 import 'create_post_screen.dart';
 import 'discover_screen.dart';
 import 'reels_screen.dart';
+import 'messaging_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -23,8 +24,8 @@ class _HomeShellState extends State<HomeShell> {
     setState(() {
       index = value;
       if (value == 2) reelsVersion++;
-      if (value == 4) activityVersion++;
-      if (value == 5) profileVersion++;
+      if (value == 5) activityVersion++;
+      if (value == 6) profileVersion++;
     });
   }
 
@@ -39,6 +40,7 @@ class _HomeShellState extends State<HomeShell> {
       const DiscoverScreen(),
       ReelsScreen(key: ValueKey(reelsVersion), active: index == 2),
       CreatePostScreen(onPublished: postPublished),
+      const InboxScreen(),
       _ActivityScreen(key: ValueKey(activityVersion)),
       _ProfileScreen(key: ValueKey(profileVersion)),
     ];
@@ -53,6 +55,7 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Discover'),
           NavigationDestination(icon: Icon(Icons.video_collection_outlined), selectedIcon: Icon(Icons.video_collection), label: 'Reels'),
           NavigationDestination(icon: Icon(Icons.add_circle_outline), selectedIcon: Icon(Icons.add_circle), label: 'Create'),
+          NavigationDestination(icon: Icon(Icons.forum_outlined), selectedIcon: Icon(Icons.forum), label: 'Messages'),
           NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications), label: 'Activity'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
         ]),
