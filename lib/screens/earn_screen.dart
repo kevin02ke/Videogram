@@ -1,0 +1,310 @@
+import 'package:flutter/material.dart';
+import '../services/monetization_service.dart';
+
+class EarnScreen extends StatefulWidget {
+  const EarnScreen({super.key});
+  @override
+  State<EarnScreen> createState() => _EarnScreenState();
+}
+
+class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateMixin {
+  late final TabController tabs;
+  late Future<Map<String, dynamic>> wallet;
+  late Future<Map<String, dynamic>> creator;
+  late Future<Map<String, dynamic>> rewards;
+  late Future<List<Map<String, dynamic>>> tournaments;
+  late Future<List<Map<String, dynamic>>> registrations;
+  final amount = TextEditingController(text: '100');
+  final phone = TextEditingController();
+  bool depositing = false;
+  String? actionMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    tabs = TabController(length: 3, vsync: this);
+    reload();
+  }
+
+  void reload() {
+    wallet = MonetizationService.instance.walletOverview();
+    creator = MonetizationService.instance.creatorDashboard();
+    rewards = MonetizationService.instance.rewardsHub();
+    tournaments = MonetizationService.instance.tournaments();
+    registrations = MonetizationService.instance.myRegistrations();
+  }
+
+  Future<void> refreshAll() async {
+    setState(reload);
+    await Future.wait([wallet, creator, rewards, tournaments, registrations]);
+  }
+
+  String kes(dynamic minor) {
+    final value = (minor is num ? minor : num.tryParse('$minor') ?? 0) / 100;
+    return 'KES ${value.toStringAsFixed(2)}';
+  }
+
+  Future<void> deposit() async {
+    final value = int.tryParse(amount.text.trim());
+    if (value == null || value < 10 || value > 150000) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a whole amount from KES 10 to KES 150,000.')));
+      return;
+    }
+    if (phone.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter your M-Pesa phone number.')));
+      return;
+    }
+    setState(() { depositing = true; actionMessage = null; });
+    try {
+      final result = await MonetizationService.instance.deposit(amountKes: value, phone: phone.text);
+      if (!mounted) return;
+      setState(() {
+        actionMessage = result['customerMessage']?.toString() ?? 'Payment request submitted. Check your phone for the M-Pesa prompt.';
+        wallet = MonetizationService.instance.walletOverview();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(actionMessage!)));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+    } finally {
+      if (mounted) setState(() => depositing = false);
+    }
+  }
+
+  Future<void> enterCompetition(String id) async {
+    try {
+      final result = await MonetizationService.instance.enterCompetition(id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result['alreadyEntered'] == true ? 'You have already entered.' : 'Entry submitted successfully.')));
+      setState(() { rewards = MonetizationService.instance.rewardsHub(); creator = MonetizationService.instance.creatorDashboard(); });
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
+  Future<void> register(Map<String, dynamic> tournament) async {
+    try {
+      await MonetizationService.instance.registerTournament(tournament);
+      if (!mounted) return;
+      setState(() { registrations = MonetizationService.instance.myRegistrations(); });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tournament['approval_required'] == true ? 'Registration submitted for approval.' : 'You are registered for this tournament.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Registration failed: ${error.toString().replaceFirst('Exception: ', '')}')));
+    }
+  }
+
+  @override
+  void dispose() {
+    tabs.dispose(); amount.dispose(); phone.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Earn & Wallet'),
+      actions: [IconButton(onPressed: refreshAll, icon: const Icon(Icons.refresh), tooltip: 'Refresh')],
+      bottom: TabBar(controller: tabs, tabs: const [
+        Tab(icon: Icon(Icons.account_balance_wallet_outlined), text: 'Wallet'),
+        Tab(icon: Icon(Icons.stars_outlined), text: 'Creator'),
+        Tab(icon: Icon(Icons.emoji_events_outlined), text: 'Tournaments'),
+      ]),
+    ),
+    body: TabBarView(controller: tabs, children: [
+      _WalletTab(future: wallet, amount: amount, phone: phone, depositing: depositing, onDeposit: deposit, kes: kes),
+      _CreatorTab(creator: creator, rewards: rewards, kes: kes, onEnter: enterCompetition),
+      _TournamentTab(tournaments: tournaments, registrations: registrations, onRegister: register, kes: kes),
+    ]),
+  );
+}
+
+class _WalletTab extends StatelessWidget {
+  const _WalletTab({required this.future, required this.amount, required this.phone, required this.depositing, required this.onDeposit, required this.kes});
+  final Future<Map<String, dynamic>> future;
+  final TextEditingController amount;
+  final TextEditingController phone;
+  final bool depositing;
+  final VoidCallback onDeposit;
+  final String Function(dynamic) kes;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
+    future: future,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      if (snapshot.hasError) return _ErrorPanel(message: snapshot.error.toString());
+      final data = snapshot.data ?? {};
+      final w = Map<String, dynamic>.from(data['wallet'] ?? {});
+      final providers = List<Map<String, dynamic>>.from(data['providers'] ?? []);
+      final txs = List<Map<String, dynamic>>.from(data['transactions'] ?? []);
+      final configured = providers.isNotEmpty && providers.first['configured'] == true && providers.first['walletEnabled'] == true;
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFF8B2948), Color(0xFF35233F)]),
+          borderRadius: BorderRadius.circular(20)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('AVAILABLE BALANCE', style: TextStyle(color: Colors.white70, letterSpacing: 1.2)),
+            const SizedBox(height: 8),
+            Text(kes(w['availableMinorUnits']), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 14),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('Pending: ${kes(w['pendingMinorUnits'])}'),
+              Text('Held: ${kes(w['heldEscrowMinorUnits'])}'),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 18),
+        const Text('Add money with M-Pesa', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount (KES)', prefixText: 'KES ')),
+        const SizedBox(height: 10),
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'M-Pesa phone number', hintText: '07XXXXXXXX or 2547XXXXXXXX')),
+        const SizedBox(height: 12),
+        FilledButton.icon(onPressed: depositing || !configured ? null : onDeposit,
+          icon: depositing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.phone_android),
+          label: Text(depositing ? 'Sending request...' : 'Pay with M-Pesa')),
+        if (!configured) Padding(padding: const EdgeInsets.only(top: 8), child: Text(
+          providers.isEmpty ? 'M-Pesa wallet payments are not enabled.' :
+          'M-Pesa is not currently enabled or configured. Contact Videogram support.',
+          style: const TextStyle(color: Colors.orangeAccent))),
+        const SizedBox(height: 22),
+        const Text('Recent transactions', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        if (txs.isEmpty) const Text('Your wallet transactions will appear here.', style: TextStyle(color: Colors.white60)),
+        ...txs.take(20).map((tx) => ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: CircleAvatar(child: Icon(tx['direction'] == 'credit' ? Icons.south_west : Icons.north_east)),
+          title: Text('${tx['type'] ?? 'Wallet transaction'}'.replaceAll('_', ' ')),
+          subtitle: Text('${tx['status'] ?? 'pending'} • ${tx['reference'] ?? ''}'),
+          trailing: Text(kes(tx['amountMinorUnits']), style: const TextStyle(fontWeight: FontWeight.w600)),
+        )),
+      ]);
+    },
+  );
+}
+
+class _CreatorTab extends StatelessWidget {
+  const _CreatorTab({required this.creator, required this.rewards, required this.kes, required this.onEnter});
+  final Future<Map<String, dynamic>> creator;
+  final Future<Map<String, dynamic>> rewards;
+  final String Function(dynamic) kes;
+  final Future<void> Function(String) onEnter;
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+    onRefresh: () async {},
+    child: ListView(padding: const EdgeInsets.all(16), children: [
+      FutureBuilder<Map<String, dynamic>>(future: creator, builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) return const LinearProgressIndicator();
+        if (snapshot.hasError) return _ErrorPanel(message: snapshot.error.toString());
+        final data = snapshot.data ?? {};
+        final profile = Map<String, dynamic>.from(data['profile'] ?? {});
+        final w = Map<String, dynamic>.from(data['wallet'] ?? {});
+        final eligible = profile['eligible'] == true || profile['monetizationStatus'] == 'eligible';
+        return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Creator dashboard', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Text(eligible ? 'Monetization eligible' : 'Eligibility review', style: TextStyle(color: eligible ? Colors.greenAccent : Colors.orangeAccent)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 22, runSpacing: 14, children: [
+            _Metric(label: 'Valid views', value: '${profile['validViews30d'] ?? 0}'),
+            _Metric(label: 'Videos', value: '${profile['originalVideos30d'] ?? 0}'),
+            _Metric(label: 'Earnings', value: kes(w['availableMinorUnits'] ?? 0)),
+          ]),
+        ])));
+      }),
+      const SizedBox(height: 12),
+      FutureBuilder<Map<String, dynamic>>(future: rewards, builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));
+        if (snapshot.hasError) return _ErrorPanel(message: snapshot.error.toString());
+        final data = snapshot.data ?? {};
+        final competitions = List<Map<String, dynamic>>.from(data['competitions'] ?? []);
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            _Metric(label: 'Challenge points', value: '${data['myChallengePoints'] ?? 0}'),
+            _Metric(label: 'Referral points', value: '${data['myReferralPoints'] ?? 0}'),
+          ]))),
+          const SizedBox(height: 12),
+          const Text('Creator challenges', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          if (competitions.isEmpty) const Text('No active creator challenges right now.', style: TextStyle(color: Colors.white60)),
+          ...competitions.map((comp) => Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(comp['title']?.toString() ?? 'Creator challenge', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            if ((comp['description'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: Text(comp['description'].toString())),
+            const SizedBox(height: 8),
+            Text('Status: ${comp['status'] ?? 'active'} • ${comp['cadence'] ?? 'challenge'}', style: const TextStyle(color: Colors.white60)),
+            Align(alignment: Alignment.centerRight, child: FilledButton.tonal(onPressed: comp['status'] == 'active' ? () => onEnter(comp['compId'].toString()) : null, child: const Text('Enter challenge'))),
+          ])))),
+        ]);
+      }),
+    ]),
+  );
+}
+
+class _TournamentTab extends StatelessWidget {
+  const _TournamentTab({required this.tournaments, required this.registrations, required this.onRegister, required this.kes});
+  final Future<List<Map<String, dynamic>>> tournaments;
+  final Future<List<Map<String, dynamic>>> registrations;
+  final Future<void> Function(Map<String, dynamic>) onRegister;
+  final String Function(dynamic) kes;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+    future: tournaments,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      if (snapshot.hasError) return _ErrorPanel(message: snapshot.error.toString());
+      final items = snapshot.data ?? [];
+      return FutureBuilder<List<Map<String, dynamic>>>(future: registrations, builder: (context, regSnapshot) {
+        final registered = <String, String>{};
+        for (final r in regSnapshot.data ?? <Map<String, dynamic>>[]) {
+          registered[r['tournament_id'].toString()] = r['status'].toString();
+        }
+        if (items.isEmpty) return const Center(child: Text('No tournaments are currently available.'));
+        return ListView.builder(padding: const EdgeInsets.all(12), itemCount: items.length, itemBuilder: (context, index) {
+          final t = items[index];
+          final id = t['id'].toString();
+          final reg = registered[id];
+          final fee = (t['entry_fee_minor_units'] as num?)?.toInt() ?? 0;
+          final deadline = t['registration_deadline']?.toString();
+          return Card(margin: const EdgeInsets.only(bottom: 12), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [const Icon(Icons.emoji_events, color: Color(0xFFFFC857)), const SizedBox(width: 8), Expanded(child: Text(t['title']?.toString() ?? 'Tournament', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))]),
+            const SizedBox(height: 6),
+            Text('${t['game_title'] ?? 'Game'} • ${t['format'] ?? 'Tournament'}'),
+            if ((t['description'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(t['description'].toString())),
+            const SizedBox(height: 10),
+            Wrap(spacing: 14, runSpacing: 8, children: [
+              Text('Entry: ${fee == 0 ? 'Free' : kes(fee)}'),
+              Text('Players: up to ${t['max_participants'] ?? 0}'),
+              Text('Prize: ${t['prize_summary'] ?? 'TBA'}'),
+            ]),
+            if (deadline != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Registration deadline: ${deadline.substring(0, deadline.length > 16 ? 16 : deadline.length)}', style: const TextStyle(color: Colors.white60))),
+            const SizedBox(height: 10),
+            Align(alignment: Alignment.centerRight, child: reg != null
+              ? Chip(label: Text(reg == 'approved' ? 'Registered' : reg))
+              : FilledButton.tonal(onPressed: () => onRegister(t), child: Text(t['approval_required'] == true ? 'Request to join' : 'Join tournament'))),
+          ])));
+        });
+      });
+    },
+  );
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric({required this.label, required this.value});
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+    Text(label, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+  ]);
+}
+
+class _ErrorPanel extends StatelessWidget {
+  const _ErrorPanel({required this.message});
+  final String message;
+  @override
+  Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(
+    'Could not load this section. Pull to refresh or try again.\n$message',
+    textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))));
+}
