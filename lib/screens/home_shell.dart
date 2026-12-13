@@ -7,6 +7,7 @@ import 'create_post_screen.dart';
 import 'discover_screen.dart';
 import 'reels_screen.dart';
 import 'messaging_screen.dart';
+import 'earn_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -43,6 +44,7 @@ class _HomeShellState extends State<HomeShell> {
       const InboxScreen(),
       _ActivityScreen(key: ValueKey(activityVersion)),
       _ProfileScreen(key: ValueKey(profileVersion)),
+      const EarnScreen(),
     ];
     return Scaffold(
       body: IndexedStack(index: index, children: screens),
@@ -58,6 +60,7 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(icon: Icon(Icons.forum_outlined), selectedIcon: Icon(Icons.forum), label: 'Messages'),
           NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications), label: 'Activity'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: 'Earn'),
         ]),
     );
   }
