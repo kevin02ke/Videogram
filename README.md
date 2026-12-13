@@ -52,4 +52,12 @@ Never put the Supabase service-role key, PayHero Basic Auth token, or webhook se
 - Existing call and call-signaling tables are available for the next call-media integration; actual live audio/video transport is not yet enabled
 
 ## Planned phases
-Wallet, creator rewards, tournaments, PayHero checkout UI, call media integration, release signing and Play Store preparation remain in later phases.
+### Phase 4 — Wallet, creator rewards and tournaments
+- Wallet balance, pending funds, held escrow and transaction history through the Supabase Edge API
+- M-Pesa STK deposit flow through PayHero; credentials remain in Supabase Edge Function secrets and never ship in the Android app
+- Creator dashboard, rewards points and challenge entry through authenticated Edge Function routes
+- Tournament discovery, registration requests and registration status using Supabase tables and existing RLS policies
+- No direct client-side wallet balance writes; verified payment callbacks remain the only route that credits deposits
+
+## Planned phases
+Live WebRTC audio/video media, release hardening, signed Android release builds and Play Store preparation remain in later phases.
