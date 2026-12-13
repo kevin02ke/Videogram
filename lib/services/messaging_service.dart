@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
@@ -167,7 +168,7 @@ class MessagingService {
   Future<void> sendCallSignal(String callId, String type, Map<String, dynamic> payload) async {
     await client.from('call_signals').insert({
       'id': _id(), 'call_id': callId, 'sender_id': userId,
-      'type': type, 'payload': payload.toString(),
+      'type': type, 'payload': jsonEncode(payload),
     });
   }
 }
