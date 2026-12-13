@@ -43,5 +43,13 @@ The workflow analyzes Dart code, runs Flutter tests, builds a debug APK, and upl
 
 Never put the Supabase service-role key, PayHero Basic Auth token, or webhook secret in the mobile app or repository. PayHero credentials remain in Supabase Edge Function secrets.
 
+### Phase 3 — Messaging foundation
+- Direct one-to-one conversations and group conversation creation
+- Supabase-backed inbox with unread counts and live message updates through Supabase Realtime
+- Text, photo and video messages with private Supabase Storage uploads and signed media URLs
+- Message reactions and read-state updates
+- Conversation access enforced by the existing membership RLS policies
+- Existing call and call-signaling tables are available for the next call-media integration; actual live audio/video transport is not yet enabled
+
 ## Planned phases
-Messaging, calls, wallet, creator rewards, tournaments, PayHero checkout UI, release signing and Play Store preparation remain in later phases.
+Wallet, creator rewards, tournaments, PayHero checkout UI, call media integration, release signing and Play Store preparation remain in later phases.
