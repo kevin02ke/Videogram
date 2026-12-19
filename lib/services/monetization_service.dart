@@ -22,6 +22,8 @@ class MonetizationService {
   }
 
   Future<Map<String, dynamic>> walletOverview() => _edge('getWalletOverview');
+  Future<Map<String, dynamic>> verifyTransactionStatus(String transactionId) =>
+      _edge('verifyTransactionStatus', {'transactionId': transactionId});
   Future<Map<String, dynamic>> creatorDashboard() => _edge('getCreatorDashboard');
   Future<Map<String, dynamic>> rewardsHub() => _edge('getRewardsHubAndLeaderboards');
   Future<Map<String, dynamic>> enterCompetition(String id) => _edge('enterRewardCompetition', {'competitionId': id});
