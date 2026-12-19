@@ -120,7 +120,7 @@ class _SetupNotice extends StatelessWidget {
           SizedBox(height: 16),
           Text('Videogram', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
           SizedBox(height: 8),
-          Text('Z3x Team', style: TextStyle(color: Colors.white54, letterSpacing: 1.1)),
+          Text('Developed & maintained by Z3x Team', style: TextStyle(color: Colors.white54, letterSpacing: .2)),
           SizedBox(height: 12),
           Text('App configuration required.',
             textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
