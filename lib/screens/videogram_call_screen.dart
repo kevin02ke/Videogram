@@ -24,7 +24,7 @@ class _VideogramCallScreenState extends State<VideogramCallScreen> {
   RTCPeerConnection? _pc;
   MediaStream? _stream;
   RealtimeChannel? _signals;
-  bool _muted = false, _cameraOff = false, _connected = false, _starting = true;
+  bool _muted = false, _cameraOff = false, _connected = false, _starting = true, _hasRemoteDescription = false;
   String _status = 'Preparing call…';
   final List<RTCIceCandidate> _pendingIce = [];
 
@@ -102,6 +102,7 @@ class _VideogramCallScreenState extends State<VideogramCallScreen> {
       switch (row['type']) {
         case 'offer':
           await pc.setRemoteDescription(RTCSessionDescription(data['sdp'], data['type']));
+          _hasRemoteDescription = true;
           final answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           await _send('answer', {'sdp': answer.sdp, 'type': answer.type});
@@ -112,12 +113,13 @@ class _VideogramCallScreenState extends State<VideogramCallScreen> {
           break;
         case 'answer':
           await pc.setRemoteDescription(RTCSessionDescription(data['sdp'], data['type']));
+          _hasRemoteDescription = true;
           for (final ice in _pendingIce) { await pc.addCandidate(ice); }
           _pendingIce.clear();
           break;
         case 'ice':
           final candidate = RTCIceCandidate(data['candidate'], data['sdpMid'], data['sdpMLineIndex']);
-          if (pc.getRemoteDescription() == null) { _pendingIce.add(candidate); }
+          if (!_hasRemoteDescription) { _pendingIce.add(candidate); }
           else { await pc.addCandidate(candidate); }
           break;
         case 'hangup':
