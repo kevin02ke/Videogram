@@ -46,8 +46,8 @@ class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateM
 
   Future<void> deposit() async {
     final value = int.tryParse(amount.text.trim());
-    if (value == null || value < 10 || value > 150000) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a whole amount from KES 10 to KES 150,000.')));
+    if (value == null || value < 9 || value > 150000) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a whole amount from KES 9 to KES 150,000.')));
       return;
     }
     if (phone.text.trim().isEmpty) {
@@ -80,6 +80,13 @@ class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateM
           ?? 'M-Pesa request sent. Approve it on your phone to complete the deposit.';
       });
 
+      var waitingDialogOpen = true;
+      showDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (dialogContext) => _SecureTransactionWaitingDialog(amountKes: value),
+      ).then((_) => waitingDialogOpen = false);
+
       if (transactionId != null && transactionId.isNotEmpty) {
         // Payment status comes only from the authenticated server-side gateway verification.
         for (var attempt = 0; attempt < 18 && status == 'pending'; attempt++) {
@@ -95,6 +102,7 @@ class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateM
       }
 
       if (!mounted) return;
+      if (waitingDialogOpen) Navigator.of(context).pop();
       setState(() { wallet = MonetizationService.instance.walletOverview(); });
       if (status == 'completed') {
         await showDialog<void>(
@@ -378,6 +386,64 @@ class _ErrorPanel extends StatelessWidget {
   Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(
     'Could not load this section. Pull to refresh or try again.\n$message',
     textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))));
+}
+
+class _SecureTransactionWaitingDialog extends StatefulWidget {
+  const _SecureTransactionWaitingDialog({required this.amountKes});
+  final int amountKes;
+  @override
+  State<_SecureTransactionWaitingDialog> createState() => _SecureTransactionWaitingDialogState();
+}
+
+class _SecureTransactionWaitingDialogState extends State<_SecureTransactionWaitingDialog>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController pulse = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 1300))..repeat(reverse: true);
+  late final Animation<double> glow = Tween<double>(begin: .72, end: 1.0).animate(
+    CurvedAnimation(parent: pulse, curve: Curves.easeInOut));
+  @override
+  void dispose() { pulse.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: const Color(0xFF171A23),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+    child: Padding(padding: const EdgeInsets.all(24), child: Column(
+      mainAxisSize: MainAxisSize.min, children: [
+        ScaleTransition(scale: glow, child: Container(
+          width: 86, height: 86,
+          decoration: BoxDecoration(shape: BoxShape.circle,
+            color: const Color(0xFFFF3158).withValues(alpha: .12),
+            border: Border.all(color: const Color(0xFFFF7890), width: 1.6)),
+          child: const Icon(Icons.shield_rounded, size: 46, color: Color(0xFFFF7890)))),
+        const SizedBox(height: 18),
+        const Text('Your transaction is protected',
+          textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        Text('KES ${widget.amountKes} • M-Pesa deposit',
+          textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFF7890), fontWeight: FontWeight.w700)),
+        const SizedBox(height: 14),
+        const Text('Waiting for payment confirmation in real time. Please approve the STK prompt on your phone.',
+          textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, height: 1.45)),
+        const SizedBox(height: 18),
+        const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFFFF7890))),
+          SizedBox(width: 10), Flexible(child: Text('Awaiting secure callback…', style: TextStyle(fontWeight: FontWeight.w600))),
+        ]),
+        const SizedBox(height: 18),
+        Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+          decoration: BoxDecoration(color: const Color(0xFF10131A), borderRadius: BorderRadius.circular(12)),
+          child: const Column(children: [
+            Icon(Icons.verified_user_outlined, color: Color(0xFFFF7890), size: 18),
+            SizedBox(height: 4),
+            Text('Secured by Z3x Team', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text('Development & Maintenance', style: TextStyle(color: Colors.white54, fontSize: 11)),
+          ])),
+        const SizedBox(height: 14),
+        TextButton(onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Minimize • keep checking')),
+      ],
+    )),
+  );
 }
 
 class _DepositCongratulationsDialog extends StatefulWidget {
