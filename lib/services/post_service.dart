@@ -9,7 +9,7 @@ class PostService {
 
   Future<List<Map<String, dynamic>>> loadFeed() async {
     final result = await client.from('posts')
-      .select('id, author_id, caption, media_urls, media_type, like_count, comment_count, created_at, profiles(username, photo_url, verified_badge)')
+      .select('id, author_id, caption, media_urls, media_type, like_count, comment_count, created_at, profiles!posts_author_id_fkey(username, photo_url, verified_badge)')
       .eq('status', 'active').order('created_at', ascending: false).limit(40);
     return _attachViewerLikes(List<Map<String, dynamic>>.from(result));
   }
@@ -60,7 +60,7 @@ class PostService {
 
   Future<List<Map<String, dynamic>>> loadComments(String postId) async {
     final rows = await client.from('post_comments')
-      .select('id, post_id, author_id, body, created_at, profiles(username, photo_url, verified_badge)')
+      .select('id, post_id, author_id, body, created_at, profiles!posts_author_id_fkey(username, photo_url, verified_badge)')
       .eq('post_id', postId).eq('status', 'active')
       .order('created_at', ascending: true).limit(100);
     return List<Map<String, dynamic>>.from(rows);
@@ -109,7 +109,7 @@ class PostService {
 
   Future<List<Map<String, dynamic>>> loadUserPosts(String profileId) async {
     final rows = await client.from('posts')
-      .select('id, author_id, caption, media_urls, media_type, like_count, comment_count, created_at, profiles(username, photo_url, verified_badge)')
+      .select('id, author_id, caption, media_urls, media_type, like_count, comment_count, created_at, profiles!posts_author_id_fkey(username, photo_url, verified_badge)')
       .eq('author_id', profileId).eq('status', 'active')
       .order('created_at', ascending: false).limit(60);
     return _attachViewerLikes(List<Map<String, dynamic>>.from(rows));
