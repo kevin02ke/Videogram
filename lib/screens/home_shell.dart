@@ -181,8 +181,12 @@ class _ProfileScreenState extends State<_ProfileScreen> {
           const SizedBox(height: 18),
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
             _ProfileStat(value: data['posts_count'], label: 'Posts'),
-            _ProfileStat(value: data['followers_count'], label: 'Followers'),
-            _ProfileStat(value: data['following_count'], label: 'Following'),
+            _ProfileStat(value: data['followers_count'], label: 'Followers', onTap: () =>
+              showModalBottomSheet<void>(context: context, isScrollControlled: true,
+                builder: (_) => FollowListSheet(profileId: currentUserId, following: false))),
+            _ProfileStat(value: data['following_count'], label: 'Following', onTap: () =>
+              showModalBottomSheet<void>(context: context, isScrollControlled: true,
+                builder: (_) => FollowListSheet(profileId: currentUserId, following: true))),
           ]),
           if ((data['bio'] ?? '').toString().isNotEmpty) ...[
             const SizedBox(height: 16), Text(data['bio'].toString(), textAlign: TextAlign.center),
@@ -213,12 +217,20 @@ class _ProfileScreenState extends State<_ProfileScreen> {
   );
 }
 class _ProfileStat extends StatelessWidget {
-  const _ProfileStat({required this.value, required this.label});
+  const _ProfileStat({required this.value, required this.label, this.onTap});
   final dynamic value;
   final String label;
+  final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => Column(children: [
-    Text(value?.toString() ?? '0', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-    Text(label, style: const TextStyle(color: Colors.white60)),
-  ]);
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap, borderRadius: BorderRadius.circular(12),
+    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Column(children: [
+        Text(value?.toString() ?? '0', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(label, style: const TextStyle(color: Colors.white60)),
+          if (onTap != null) const Icon(Icons.chevron_right, size: 14, color: Colors.white38),
+        ]),
+      ])),
+  );
 }
