@@ -47,4 +47,12 @@ class EscrowService {
 
   Future<Map<String, dynamic>> dispute(String escrowId, String note) =>
     _edge('disputeEscrowOrder', {'escrowId': escrowId, 'note': note});
+
+  Future<List<Map<String, dynamic>>> loadDisputedOrders() async {
+    final data = await _edge('adminGetDisputedEscrowOrders');
+    return List<Map<String, dynamic>>.from(data['orders'] ?? []);
+  }
+
+  Future<Map<String, dynamic>> adminResolve(String escrowId, String resolution, String note) =>
+    _edge('adminResolveEscrowOrder', {'escrowId': escrowId, 'resolution': resolution, 'note': note});
 }
