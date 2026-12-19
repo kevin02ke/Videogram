@@ -35,7 +35,6 @@ class _EscrowScreenState extends State<EscrowScreen> {
 
   Future<void> action(Map<String, dynamic> order, String kind) async {
     final id = order['id'].toString();
-    final isBuyer = order['buyer_uid']?.toString() == uid;
     final amount = ((order['amount_minor_units'] as num?)?.toInt() ?? 0) / 100;
     final title = order['title']?.toString() ?? 'Escrow order';
     if (kind == 'release' || kind == 'refund') {
