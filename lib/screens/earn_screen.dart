@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/monetization_service.dart';
 import 'escrow_screen.dart';
 
@@ -361,7 +362,7 @@ class _TournamentTabState extends State<_TournamentTab> {
         TextFormField(controller: category, decoration: const InputDecoration(labelText: 'Category')),
         TextFormField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'Description'), validator: (v) => (v ?? '').trim().isEmpty ? 'Add a short description' : null),
         TextFormField(controller: rules, maxLines: 3, decoration: const InputDecoration(labelText: 'Rules')),
-        TextFormField(controller: participants, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Maximum participants (2–256)'), validator: (v) { final n = int.tryParse((v ?? '').trim()); return n == null || n < 2 || n > 256 ? 'Choose between 2 and 256' : null; },
+        TextFormField(controller: participants, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Maximum participants (2–256)'), validator: (v) { final n = int.tryParse((v ?? '').trim()); return n == null || n < 2 || n > 256 ? 'Choose between 2 and 256' : null; }),
       ]))),
       actions: [TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
         FilledButton(onPressed: () { if (formKey.currentState!.validate()) Navigator.pop(dialog, true); }, child: const Text('Submit for review'))]));
