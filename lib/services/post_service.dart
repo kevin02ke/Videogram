@@ -84,7 +84,7 @@ class PostService {
 
   Future<bool> isFollowing(String targetId) async {
     final row = await client.from('follows').select('status')
-      .eq('follower_id', userId).eq('following_id', targetId).maybeSingle();
+      .eq('follower_id', userId).eq('following_id', targetId).eq('status', 'accepted').maybeSingle();
     return row != null;
   }
 
@@ -99,6 +99,22 @@ class PostService {
         'status': privateAccount ? 'pending' : 'accepted',
       });
     }
+  }
+
+  Future<List<Map<String, dynamic>>> loadFollowers(String profileId) async {
+    final rows = await client.from('follows')
+      .select('follower_id,created_at,profiles!follows_follower_id_fkey(id,username,full_name,photo_url,verified_badge)')
+      .eq('following_id', profileId).eq('status', 'accepted')
+      .order('created_at', ascending: false).limit(100);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<List<Map<String, dynamic>>> loadFollowing(String profileId) async {
+    final rows = await client.from('follows')
+      .select('following_id,created_at,profiles!follows_following_id_fkey(id,username,full_name,photo_url,verified_badge)')
+      .eq('follower_id', profileId).eq('status', 'accepted')
+      .order('created_at', ascending: false).limit(100);
+    return List<Map<String, dynamic>>.from(rows);
   }
 
   Future<Map<String, dynamic>?> loadProfile(String profileId) async {
