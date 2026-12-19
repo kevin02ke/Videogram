@@ -237,14 +237,14 @@ async function computeCreatorDashboardState(
       runQuery({
         collectionId: "posts",
         filters: [
-          { field: "authorUid", op: "EQUAL", value: uid },
+          { field: "authorId", op: "EQUAL", value: uid },
           { field: "status", op: "EQUAL", value: "active" },
         ],
         limit: 100,
       }).catch(() => []),
       runQuery({
         collectionId: "reels",
-        filters: [{ field: "authorUid", op: "EQUAL", value: uid }],
+        filters: [{ field: "authorId", op: "EQUAL", value: uid }],
         limit: 100,
       }).catch(() => []),
       runQuery({
