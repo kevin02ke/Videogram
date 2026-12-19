@@ -2,6 +2,8 @@ import {
   commitWrites,
   dispatchUserNotification,
   getDoc,
+  getServiceRoleHeaders,
+  getSupabaseUrl,
   isSupabaseConfigured,
   newAutoId,
   runQuery,
@@ -1681,4 +1683,133 @@ export async function handleAdminExportFinancialReport(req: Request): Promise<Re
     },
     csvContent: csvLines.join("\n"),
   });
+}
+
+function escrowUuid(value: unknown, label: string): string {
+  const id = String(value || "").trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error(`${label} must be a valid account or order ID.`);
+  }
+  return id;
+}
+
+async function escrowRpc(name: string, args: Record<string, unknown>): Promise<unknown> {
+  const base = getSupabaseUrl();
+  if (!base) throw new Error("Supabase is not configured.");
+  const response = await fetch(`${base}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: getServiceRoleHeaders(),
+    body: JSON.stringify(args),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = typeof data?.message === "string" ? data.message
+      : typeof data?.details === "string" ? data.details
+      : `Escrow request failed (${response.status}).`;
+    throw new Error(message);
+  }
+  return data;
+}
+
+export async function handleGetEscrowOrders(req: Request): Promise<Response> {
+  const verified = await verifyAuthenticatedContext(req);
+  if (verified.error || !verified.ctx) return verified.error!;
+  const uid = escrowUuid(verified.ctx.uid, "Account ID");
+  const base = getSupabaseUrl();
+  const qs = new URLSearchParams({
+    select: "id,buyer_uid,seller_uid,title,description,amount_minor_units,currency,status,created_at,released_at,refunded_at,disputed_at,escrow_events(id,actor_uid,event_type,note,created_at)",
+    or: `(buyer_uid.eq.${uid},seller_uid.eq.${uid})`,
+    order: "created_at.desc",
+    limit: "50",
+  });
+  const response = await fetch(`${base}/rest/v1/escrow_orders?${qs.toString()}`, {
+    method: "GET", headers: getServiceRoleHeaders(),
+  });
+  const rows = await response.json().catch(() => []);
+  if (!response.ok) {
+    const message = typeof rows?.message === "string" ? rows.message : "Could not load escrow orders.";
+    return jsonResponse({ error: message }, response.status);
+  }
+  return jsonResponse({ orders: rows });
+}
+
+export async function handleCreateEscrowOrder(req: Request): Promise<Response> {
+  const verified = await verifyAuthenticatedContext(req);
+  if (verified.error || !verified.ctx) return verified.error!;
+  const body = await readJsonBody<{
+    sellerUid?: string; amountKes?: number; title?: string; description?: string; idempotencyKey?: string;
+  }>(req);
+  const sellerUid = escrowUuid(body.sellerUid, "Seller ID");
+  const amountKes = Number(body.amountKes);
+  const title = String(body.title || "").trim();
+  const description = String(body.description || "").trim();
+  const idempotencyKey = String(body.idempotencyKey || "").trim();
+  if (!Number.isSafeInteger(amountKes) || amountKes < 1 || amountKes > 5000000) {
+    return jsonResponse({ error: "Enter an amount between KES 1 and KES 5,000,000." }, 400);
+  }
+  if (title.length < 3 || title.length > 140 || description.length > 5000) {
+    return jsonResponse({ error: "Please provide a valid escrow title and description." }, 400);
+  }
+  if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+    return jsonResponse({ error: "A transaction key is required. Please retry." }, 400);
+  }
+  const id = await escrowRpc("videogram_create_escrow_order", {
+    p_buyer_uid: verified.ctx.uid,
+    p_seller_uid: sellerUid,
+    p_amount_minor_units: amountKes * 100,
+    p_title: title,
+    p_description: description,
+    p_idempotency_key: idempotencyKey,
+  });
+  return jsonResponse({ ok: true, id: String(id), status: "funded", amountKes });
+}
+
+export async function handleReleaseEscrowOrder(req: Request): Promise<Response> {
+  const verified = await verifyAuthenticatedContext(req);
+  if (verified.error || !verified.ctx) return verified.error!;
+  const body = await readJsonBody<{ escrowId?: string }>(req);
+  const escrowId = escrowUuid(body.escrowId, "Escrow ID");
+  const result = await escrowRpc("videogram_release_escrow_order", {
+    p_escrow_id: escrowId, p_actor_uid: verified.ctx.uid,
+  });
+  return jsonResponse({ ok: true, result });
+}
+
+export async function handleRefundEscrowOrder(req: Request): Promise<Response> {
+  const verified = await verifyAuthenticatedContext(req);
+  if (verified.error || !verified.ctx) return verified.error!;
+  const body = await readJsonBody<{ escrowId?: string }>(req);
+  const escrowId = escrowUuid(body.escrowId, "Escrow ID");
+  const result = await escrowRpc("videogram_refund_escrow_order", {
+    p_escrow_id: escrowId, p_actor_uid: verified.ctx.uid,
+  });
+  return jsonResponse({ ok: true, result });
+}
+
+export async function handleDisputeEscrowOrder(req: Request): Promise<Response> {
+  const verified = await verifyAuthenticatedContext(req);
+  if (verified.error || !verified.ctx) return verified.error!;
+  const body = await readJsonBody<{ escrowId?: string; note?: string }>(req);
+  const escrowId = escrowUuid(body.escrowId, "Escrow ID");
+  const note = String(body.note || "").trim().slice(0, 2000);
+  const result = await escrowRpc("videogram_dispute_escrow_order", {
+    p_escrow_id: escrowId, p_actor_uid: verified.ctx.uid, p_note: note,
+  });
+  return jsonResponse({ ok: true, result });
+}
+
+export async function handleAdminResolveEscrowOrder(req: Request): Promise<Response> {
+  const verified = await requireStaffPermission(req, "finance.reconcile");
+  if (verified.error || !verified.ctx) return verified.error!;
+  const body = await readJsonBody<{ escrowId?: string; resolution?: string; note?: string }>(req);
+  const escrowId = escrowUuid(body.escrowId, "Escrow ID");
+  const resolution = String(body.resolution || "").trim().toLowerCase();
+  if (resolution !== "release" && resolution !== "refund") {
+    return jsonResponse({ error: "Resolution must be release or refund." }, 400);
+  }
+  const result = await escrowRpc("videogram_admin_resolve_escrow_order", {
+    p_escrow_id: escrowId, p_admin_uid: verified.ctx.uid, p_resolution: resolution,
+    p_note: String(body.note || "").trim().slice(0, 2000),
+  });
+  return jsonResponse({ ok: true, result });
 }
