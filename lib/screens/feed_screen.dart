@@ -45,6 +45,7 @@ class _FeedScreenState extends State<FeedScreen> {
         _MenuDestination(icon: Icons.account_balance_wallet_outlined, label: 'Earn & Wallet', destination: 7, onTap: navigateFromDrawer),
         _MenuDestination(icon: Icons.campaign_outlined, label: 'What\'s New', destination: 8, onTap: navigateFromDrawer),
         _MenuDestination(icon: Icons.info_outline_rounded, label: 'About Videogram', destination: 9, onTap: navigateFromDrawer),
+        _MenuDestination(icon: Icons.gavel_outlined, label: 'Escrow review (staff)', destination: 10, onTap: navigateFromDrawer),
       ])),
     ),
     appBar: AppBar(
