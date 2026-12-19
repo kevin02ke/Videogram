@@ -1717,7 +1717,7 @@ export async function handleGetEscrowOrders(req: Request): Promise<Response> {
   const uid = escrowUuid(verified.ctx.uid, "Account ID");
   const base = getSupabaseUrl();
   const qs = new URLSearchParams({
-    select: "id,buyer_uid,seller_uid,title,description,amount_minor_units,currency,status,created_at,released_at,refunded_at,disputed_at,escrow_events(id,actor_uid,event_type,note,created_at)",
+    select: "id,buyer_uid,seller_uid,title,description,amount_minor_units,currency,status,created_at,released_at,refunded_at,disputed_at,buyer:profiles!escrow_orders_buyer_uid_fkey(username,full_name),seller:profiles!escrow_orders_seller_uid_fkey(username,full_name),escrow_events!escrow_events_escrow_id_fkey(id,actor_uid,event_type,note,created_at)",
     or: `(buyer_uid.eq.${uid},seller_uid.eq.${uid})`,
     order: "created_at.desc",
     limit: "50",
