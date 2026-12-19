@@ -68,7 +68,7 @@ class _HomeShellState extends State<HomeShell> {
               _InstagramNavIcon(icon: Icons.home_filled, outlineIcon: Icons.home_outlined,
                 selected: index == 0, onTap: () => selectTab(0)),
               _InstagramNavIcon(icon: Icons.smart_display, outlineIcon: Icons.smart_display_outlined,
-                selected: index == 1, onTap: () => selectTab(1)),
+                selected: index == 2, onTap: () => selectTab(2)),
               _InstagramNavIcon(icon: Icons.send, outlineIcon: Icons.send_outlined,
                 selected: index == 4, onTap: () => selectTab(4), notificationDot: true),
               _InstagramNavIcon(icon: Icons.search, outlineIcon: Icons.search,
