@@ -48,6 +48,7 @@ import {
   handleRefundEscrowOrder,
   handleDisputeEscrowOrder,
   handleAdminResolveEscrowOrder,
+  handleAdminGetDisputedEscrowOrders,
   handleAdminProcessRefundDecision,
   handleAdminReconcilePayment,
   handleGetWalletOverview,
@@ -124,6 +125,8 @@ Deno.serve(async (req: Request) => {
         return await handleDisputeEscrowOrder(req);
       case "adminResolveEscrowOrder":
         return await handleAdminResolveEscrowOrder(req);
+      case "adminGetDisputedEscrowOrders":
+        return await handleAdminGetDisputedEscrowOrders(req);
 
       // Staff RBAC, Dashboard, Moderation & Tournament Oversight
       case "adminGetMyAccessProfile":
