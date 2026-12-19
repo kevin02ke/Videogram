@@ -38,6 +38,9 @@ class EscrowService {
     'idempotencyKey': idempotencyKey,
   });
 
+  Future<Map<String, dynamic>> accept(String escrowId) =>
+    _edge('acceptEscrowOrder', {'escrowId': escrowId});
+
   Future<Map<String, dynamic>> release(String escrowId) =>
     _edge('releaseEscrowOrder', {'escrowId': escrowId});
 

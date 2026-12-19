@@ -67,13 +67,14 @@ class _EscrowScreenState extends State<EscrowScreen> {
       note = result;
     }
     try {
+      if (kind == 'accept') await EscrowService.instance.accept(id);
       if (kind == 'release') await EscrowService.instance.release(id);
       if (kind == 'refund') await EscrowService.instance.refund(id);
       if (kind == 'dispute') await EscrowService.instance.dispute(id, note);
       if (mounted) {
         setState(() => orders = EscrowService.instance.loadOrders());
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-          kind == 'release' ? 'Funds released to seller.' : kind == 'refund' ? 'Funds refunded to your wallet.' : 'Dispute submitted. Funds remain held.')));
+          kind == 'accept' ? 'Seller accepted the escrow terms.' : kind == 'release' ? 'Funds released to seller.' : kind == 'refund' ? 'Funds refunded to your wallet.' : 'Dispute submitted. Funds remain held.')));
       }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -129,12 +130,24 @@ class _EscrowScreenState extends State<EscrowScreen> {
                   const SizedBox(height: 12), const Text('Funds remain held while the dispute awaits authorized review.', style: TextStyle(color: Colors.orangeAccent)),
                 ],
                 if (status == 'funded') ...[
+                  const SizedBox(height: 10),
+                  Text(buyer ? 'Waiting for the seller to accept the order.' : 'Review the order terms before accepting.',
+                    style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    if (!buyer) FilledButton.icon(onPressed: () => action(order, 'accept'),
+                      icon: const Icon(Icons.handshake_outlined), label: const Text('Accept order')),
+                    if (buyer) OutlinedButton.icon(onPressed: () => action(order, 'refund'),
+                      icon: const Icon(Icons.undo_rounded), label: const Text('Cancel & refund')),
+                    OutlinedButton.icon(onPressed: () => action(order, 'dispute'),
+                      icon: const Icon(Icons.gavel_rounded), label: const Text('Dispute')),
+                  ]),
+                ],
+                if (status == 'accepted') ...[
                   const SizedBox(height: 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     if (buyer) FilledButton.icon(onPressed: () => action(order, 'release'),
                       icon: const Icon(Icons.check_circle_outline), label: const Text('Release funds')),
-                    if (buyer) OutlinedButton.icon(onPressed: () => action(order, 'refund'),
-                      icon: const Icon(Icons.undo_rounded), label: const Text('Refund')),
                     OutlinedButton.icon(onPressed: () => action(order, 'dispute'),
                       icon: const Icon(Icons.gavel_rounded), label: const Text('Dispute')),
                   ]),
@@ -197,19 +210,26 @@ class _CreateEscrowSheetState extends State<_CreateEscrowSheet> {
       return;
     }
     setState(() => submitting = true);
+    showDialog<void>(context: context, barrierDismissible: false,
+      builder: (_) => const _EscrowSecuringDialog());
     try {
       final key = List<int>.generate(16, (_) => Random.secure().nextInt(256))
         .map((v) => v.toRadixString(16).padLeft(2, '0')).join();
       await EscrowService.instance.createOrder(
         sellerUid: selectedSeller!['id'].toString(), amountKes: value,
         title: title.text.trim(), description: description.text.trim(), idempotencyKey: key);
+      await Future<void>.delayed(const Duration(milliseconds: 650));
       if (mounted) {
+        Navigator.of(context).pop();
         widget.onCreated();
         Navigator.pop(context, true);
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+      }
     } finally { if (mounted) setState(() => submitting = false); }
   }
 
@@ -262,4 +282,51 @@ class _CreateEscrowSheetState extends State<_CreateEscrowSheet> {
       ]),
     ),
   ));
+}
+class _EscrowSecuringDialog extends StatefulWidget {
+  const _EscrowSecuringDialog();
+  @override
+  State<_EscrowSecuringDialog> createState() => _EscrowSecuringDialogState();
+}
+class _EscrowSecuringDialogState extends State<_EscrowSecuringDialog>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController pulse = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 1200))..repeat(reverse: true);
+  late final Animation<double> scale = Tween<double>(begin: .92, end: 1.04).animate(
+    CurvedAnimation(parent: pulse, curve: Curves.easeInOut));
+  @override
+  void dispose() { pulse.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: const Color(0xFF171A23),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+    child: Padding(padding: const EdgeInsets.all(24), child: Column(
+      mainAxisSize: MainAxisSize.min, children: [
+        ScaleTransition(scale: scale, child: Container(width: 84, height: 84,
+          decoration: BoxDecoration(shape: BoxShape.circle,
+            color: const Color(0xFFFF3158).withValues(alpha: .14),
+            border: Border.all(color: const Color(0xFFFF7890), width: 1.5)),
+          child: const Icon(Icons.shield_rounded, size: 46, color: Color(0xFFFF7890)))),
+        const SizedBox(height: 18),
+        const Text('Securing your escrow', textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        const Text('Funds are being reserved from your available wallet balance. Please wait for the secure confirmation.',
+          textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, height: 1.45)),
+        const SizedBox(height: 18),
+        const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFFFF7890))),
+          SizedBox(width: 10), Text('Verifying wallet hold…', style: TextStyle(fontWeight: FontWeight.w600)),
+        ]),
+        const SizedBox(height: 16),
+        Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+          decoration: BoxDecoration(color: const Color(0xFF10131A), borderRadius: BorderRadius.circular(12)),
+          child: const Column(children: [
+            Icon(Icons.verified_user_outlined, color: Color(0xFFFF7890), size: 18),
+            SizedBox(height: 4), Text('Secured by Z3x Team', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text('Development & Maintenance', style: TextStyle(color: Colors.white54, fontSize: 11)),
+          ])),
+      ],
+    )),
+  );
 }
