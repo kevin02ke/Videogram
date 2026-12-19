@@ -41,7 +41,7 @@ jobs:
           ]
           missing = [line for line in permissions if line not in s]
           pos = s.find('>', s.find('<manifest'))
-          s = s[:pos + 1] + '\\n' + '\\n'.join(missing) + s[pos + 1:]
+          s = s[:pos + 1] + '\n' + '\n'.join(missing) + s[pos + 1:]
           p.write_text(s)
           PY
       - name: Install dependencies
@@ -79,10 +79,10 @@ jobs:
           }
           '''
           if 'create("release")' not in s:
-              s = s.replace('    buildTypes {', signing + '\\n    buildTypes {', 1)
+              s = s.replace('    buildTypes {', signing + '\n    buildTypes {', 1)
           s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
           if 'signingConfig = signingConfigs.getByName("release")' not in s:
-              s = s.replace('        release {', '        release {\\n            signingConfig = signingConfigs.getByName("release")', 1)
+              s = s.replace('        release {', '        release {\n            signingConfig = signingConfigs.getByName("release")', 1)
           p.write_text(s)
           PY
       - name: Build signed release APK
