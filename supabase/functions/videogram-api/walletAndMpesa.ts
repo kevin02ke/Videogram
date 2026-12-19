@@ -500,7 +500,8 @@ async function verifyAndFinalizePendingTransaction(
   const createdMs = txDoc.timestamps.createdAt ?? Date.now();
   const ageMs = Date.now() - createdMs;
   const queryRef = String(
-    txDoc.data.externalReference ||
+    txDoc.data.gatewayReference ||
+      txDoc.data.externalReference ||
       txDoc.data.reference ||
       txDoc.data.checkoutRequestId ||
       ""
@@ -1877,4 +1878,15 @@ export async function handleAdminGetDisputedEscrowOrders(req: Request): Promise<
     return jsonResponse({ error: message }, response.status);
   }
   return jsonResponse({ orders: rows });
+}
+
+export async function handleAcceptEscrowOrder(req: Request): Promise<Response> {
+  const verified = await verifyAuthenticatedContext(req);
+  if (verified.error || !verified.ctx) return verified.error!;
+  const body = await readJsonBody<{ escrowId?: string }>(req);
+  const escrowId = escrowUuid(body.escrowId, "Escrow ID");
+  const result = await escrowRpc("videogram_accept_escrow_order", {
+    p_escrow_id: escrowId, p_actor_uid: verified.ctx.uid,
+  });
+  return jsonResponse({ ok: true, result });
 }

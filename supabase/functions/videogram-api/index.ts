@@ -44,6 +44,7 @@ import {
   handleAdminGetFinanceOverview,
   handleGetEscrowOrders,
   handleCreateEscrowOrder,
+  handleAcceptEscrowOrder,
   handleReleaseEscrowOrder,
   handleRefundEscrowOrder,
   handleDisputeEscrowOrder,
@@ -117,6 +118,8 @@ Deno.serve(async (req: Request) => {
         return await handleGetEscrowOrders(req);
       case "createEscrowOrder":
         return await handleCreateEscrowOrder(req);
+      case "acceptEscrowOrder":
+        return await handleAcceptEscrowOrder(req);
       case "releaseEscrowOrder":
         return await handleReleaseEscrowOrder(req);
       case "refundEscrowOrder":
