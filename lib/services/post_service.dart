@@ -77,7 +77,7 @@ class PostService {
     if (clean.isEmpty) return [];
     final rows = await client.from('profiles')
       .select('id, username, full_name, bio, photo_url, verified_badge, account_visibility, followers_count, posts_count')
-      .eq('account_status', 'active').ilike('username', '%$clean%')
+      .eq('account_status', 'active').ilike('full_name', '%$clean%')
       .neq('id', userId).order('followers_count', ascending: false).limit(30);
     return List<Map<String, dynamic>>.from(rows);
   }
