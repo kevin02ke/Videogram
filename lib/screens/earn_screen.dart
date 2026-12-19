@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/monetization_service.dart';
+import 'escrow_screen.dart';
 
 class EarnScreen extends StatefulWidget {
   const EarnScreen({super.key});
@@ -243,6 +244,15 @@ class _WalletTab extends StatelessWidget {
           providers.isEmpty ? 'M-Pesa wallet payments are not enabled.' :
           'M-Pesa is not currently enabled or configured. Contact Videogram support.',
           style: const TextStyle(color: Colors.orangeAccent))),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EscrowScreen())),
+          icon: const Icon(Icons.shield_outlined, color: Color(0xFFFF7890)),
+          label: const Text('Escrow protection'),
+        ),
+        const Padding(padding: EdgeInsets.only(top: 5), child: Text(
+          'Hold wallet funds securely for buyer–seller transactions until release or dispute resolution.',
+          textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 11))),
         const SizedBox(height: 22),
         const Text('Recent transactions', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
