@@ -131,6 +131,16 @@ class PostService {
     return _attachViewerLikes(List<Map<String, dynamic>>.from(rows));
   }
 
+  Future<String> uploadProfilePhoto(Uint8List bytes, {required String extension}) async {
+    final ext = extension.toLowerCase() == 'png' ? 'png' : 'jpg';
+    final path = 'avatars/$userId/profile.$ext';
+    await client.storage.from('Videogram').uploadBinary(path, bytes,
+      fileOptions: FileOptions(contentType: ext == 'png' ? 'image/png' : 'image/jpeg', upsert: true));
+    final url = client.storage.from('Videogram').getPublicUrl(path);
+    await client.from('profiles').update({'photo_url': url}).eq('id', userId);
+    return url;
+  }
+
   Future<void> updateProfile({required String username, required String fullName,
       required String bio, required String website, required String visibility}) async {
     await client.from('profiles').update({

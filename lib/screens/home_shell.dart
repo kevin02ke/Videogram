@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:image_picker/image_picker.dart';
 import '../services/post_service.dart';
 import '../widgets/post_card.dart';
 import 'feed_screen.dart';
@@ -139,6 +140,23 @@ class _ProfileScreenState extends State<_ProfileScreen> {
   late Future<Map<String, dynamic>?> profile;
   late Future<List<Map<String, dynamic>>> posts;
   String get currentUserId => Supabase.instance.client.auth.currentUser!.id;
+  bool uploadingPhoto = false;
+
+  Future<void> changeProfilePhoto() async {
+    if (uploadingPhoto) return;
+    final selected = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1200);
+    if (selected == null || !mounted) return;
+    setState(() => uploadingPhoto = true);
+    try {
+      final name = selected.name;
+      final ext = name.contains('.') ? name.split('.').last : 'jpg';
+      await PostService.instance.uploadProfilePhoto(await selected.readAsBytes(), extension: ext);
+      if (mounted) setState(() => profile = PostService.instance.loadProfile(currentUserId));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile picture updated.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not update profile picture. Check storage permissions and connection.')));
+    } finally { if (mounted) setState(() => uploadingPhoto = false); }
+  }
   @override
   void initState() {
     super.initState();
@@ -201,10 +219,19 @@ class _ProfileScreenState extends State<_ProfileScreen> {
         final username = data['username']?.toString()
           ?? Supabase.instance.client.auth.currentUser?.email?.split('@').first ?? 'Creator';
         return ListView(padding: const EdgeInsets.all(24), children: [
-          CircleAvatar(radius: 42, backgroundColor: const Color(0xFFFF3158),
-            backgroundImage: data['photo_url'] is String ? NetworkImage(data['photo_url'] as String) : null,
-            child: data['photo_url'] == null ? Text(username.isNotEmpty ? username[0].toUpperCase() : 'V',
-              style: const TextStyle(fontSize: 28)) : null),
+          Center(child: Stack(clipBehavior: Clip.none, children: [
+            CircleAvatar(radius: 48, backgroundColor: const Color(0xFFFF3158),
+              backgroundImage: data['photo_url'] is String ? NetworkImage(data['photo_url'] as String) : null,
+              child: data['photo_url'] == null ? Text(username.isNotEmpty ? username[0].toUpperCase() : 'V',
+                style: const TextStyle(fontSize: 28)) : null),
+            Positioned(right: -2, bottom: 0, child: Material(
+              color: const Color(0xFFFF3158), shape: const CircleBorder(),
+              child: IconButton(onPressed: uploadingPhoto ? null : changeProfilePhoto,
+                tooltip: 'Change profile picture', icon: uploadingPhoto
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.camera_alt_outlined, color: Colors.white, size: 19)),
+            )),
+          ])),
           const SizedBox(height: 16),
           Center(child: Text('@$username', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
           if ((data['full_name'] ?? '').toString().isNotEmpty) Center(child: Text(data['full_name'].toString())),
