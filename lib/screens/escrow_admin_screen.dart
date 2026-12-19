@@ -69,6 +69,9 @@ class _EscrowAdminScreenState extends State<EscrowAdminScreen> {
             final amount = ((order['amount_minor_units'] as num?)?.toInt() ?? 0) / 100;
             final buyer = order['buyer'] as Map<String, dynamic>? ?? {};
             final seller = order['seller'] as Map<String, dynamic>? ?? {};
+            final events = List<Map<String, dynamic>>.from(order['escrow_events'] ?? []);
+            final disputes = events.where((event) => event['event_type'] == 'disputed').toList();
+            final disputeNote = disputes.isEmpty ? '' : disputes.last['note']?.toString() ?? '';
             return Card(margin: const EdgeInsets.only(bottom: 12), child: Padding(padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
@@ -83,6 +86,11 @@ class _EscrowAdminScreenState extends State<EscrowAdminScreen> {
                   style: const TextStyle(color: Colors.white60)),
                 if ((order['description'] ?? '').toString().isNotEmpty) ...[
                   const SizedBox(height: 8), Text(order['description'].toString(), style: const TextStyle(color: Colors.white70)),
+                ],
+                if (disputeNote.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  const Text('Dispute reason', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.orangeAccent)),
+                  const SizedBox(height: 4), Text(disputeNote, style: const TextStyle(color: Colors.white70, height: 1.4)),
                 ],
                 const SizedBox(height: 12),
                 Wrap(spacing: 8, runSpacing: 8, children: [
