@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:watermark_kit/watermark_kit.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import '../services/media_service.dart';
 
 class ReelComposerScreen extends StatefulWidget {
@@ -231,7 +232,7 @@ class _ReelPageState extends State<_ReelPage> {
       if (!mounted) return;
       controller.setLooping(true);
       setState(() => initialized = true);
-      if (widget.active) controller.play();
+      if (widget.active) { controller.play(); _setScreenAwake(true); }
     }).catchError((_) {
       if (mounted) setState(() => initialized = false);
     });
@@ -241,12 +242,16 @@ class _ReelPageState extends State<_ReelPage> {
   void didUpdateWidget(covariant _ReelPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.active != widget.active && initialized) {
-      if (widget.active) controller.play(); else controller.pause();
+      if (widget.active) { controller.play(); _setScreenAwake(true); } else { controller.pause(); _setScreenAwake(false); }
     }
   }
 
+  Future<void> _setScreenAwake(bool awake) async {
+    try { if (awake) { await WakelockPlus.enable(); } else { await WakelockPlus.disable(); } } catch (_) {}
+  }
+
   @override
-  void dispose() { controller.dispose(); super.dispose(); }
+  void dispose() { _setScreenAwake(false); controller.dispose(); super.dispose(); }
 
   Future<void> downloadWithWatermark() async {
     if (downloading || !initialized) return;
@@ -266,7 +271,18 @@ class _ReelPageState extends State<_ReelPage> {
       if (response.statusCode != HttpStatus.ok) {
         throw Exception('Could not fetch the video (HTTP ${response.statusCode}).');
       }
-      await response.pipe(original.openWrite());
+      final totalBytes = response.contentLength;
+      var receivedBytes = 0;
+      final sink = original.openWrite();
+      await response.listen((chunk) {
+        sink.add(chunk);
+        receivedBytes += chunk.length;
+        if (mounted && totalBytes > 0) {
+          setState(() => downloadProgress = (receivedBytes / totalBytes * 0.5).clamp(0.0, 0.5));
+        }
+      }).asFuture<void>();
+      await sink.flush();
+      await sink.close();
 
       final author = widget.reel['author_username']?.toString() ?? 'creator';
       final task = await WatermarkKit().composeVideo(
@@ -279,7 +295,7 @@ class _ReelPageState extends State<_ReelPage> {
         codec: 'h264',
       );
       progressSub = task.progress.listen((value) {
-        if (mounted) setState(() => downloadProgress = value.clamp(0.0, 1.0).toDouble());
+        if (mounted) setState(() => downloadProgress = (0.5 + value.clamp(0.0, 1.0) * 0.5).clamp(0.0, 1.0).toDouble());
       });
       final result = await task.done;
       rendered = File(result.path);
@@ -316,7 +332,7 @@ class _ReelPageState extends State<_ReelPage> {
     return GestureDetector(
       onTap: () {
         if (!initialized) return;
-        if (controller.value.isPlaying) controller.pause(); else controller.play();
+        if (controller.value.isPlaying) { controller.pause(); _setScreenAwake(false); } else { controller.play(); _setScreenAwake(true); }
         setState(() => showControls = true);
       },
       child: Stack(fit: StackFit.expand, children: [
