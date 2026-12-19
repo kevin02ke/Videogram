@@ -499,16 +499,25 @@ async function verifyAndFinalizePendingTransaction(
 
   const createdMs = txDoc.timestamps.createdAt ?? Date.now();
   const ageMs = Date.now() - createdMs;
-  const queryRef = String(
-    txDoc.data.gatewayReference ||
-      txDoc.data.externalReference ||
-      txDoc.data.reference ||
-      txDoc.data.checkoutRequestId ||
-      ""
-  );
+  const queryRefs = Array.from(new Set([
+    txDoc.data.gatewayReference,
+    txDoc.data.externalReference,
+    txDoc.data.reference,
+    txDoc.data.checkoutRequestId,
+  ].map((value) => String(value || "").trim()).filter(Boolean)));
 
-  if (queryRef && isGatewayConfigured()) {
-    const queryResult = await queryGatewayTransactionStatus(queryRef);
+  if (queryRefs.length > 0 && isGatewayConfigured()) {
+    let queryResult: Awaited<ReturnType<typeof queryGatewayTransactionStatus>> = {
+      state: "pending", resultDesc: "No provider status response yet.",
+    };
+    for (const queryRef of queryRefs) {
+      const candidate = await queryGatewayTransactionStatus(queryRef);
+      queryResult = candidate;
+      if (candidate.state !== "pending" ||
+          !String(candidate.resultDesc || "").startsWith("Status check HTTP")) {
+        break;
+      }
+    }
 
     if (queryResult.state === "completed") {
       const expectedKes = Math.round(Number(txDoc.data.amountMinorUnits || 0) / 100);
@@ -543,7 +552,8 @@ async function verifyAndFinalizePendingTransaction(
 
     if (
       queryResult.state === "failed" ||
-      (queryResult.state === "pending" && ageMs > 15 * 60 * 1000)
+      (queryResult.state === "pending" && ageMs > 15 * 60 * 1000 &&
+        !String(queryResult.resultDesc || "").startsWith("Status check HTTP"))
     ) {
       const nextStatus = queryResult.state === "failed" ? "failed" : "timed_out";
       await finalizeDepositOutcome({

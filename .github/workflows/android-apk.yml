@@ -5,6 +5,13 @@ on:
     branches:
       - main
       - videogram-from-scratch
+    paths:
+      - 'lib/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'test/**'
+      - '.github/workflows/android-apk.yml'
 concurrency:
   group: videogram-android-${{ github.ref }}
   cancel-in-progress: true
