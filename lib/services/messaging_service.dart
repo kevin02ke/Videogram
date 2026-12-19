@@ -90,7 +90,7 @@ class MessagingService {
 
   Future<List<Map<String, dynamic>>> loadMessages(String conversationId) async {
     final rows = await client.from('messages')
-        .select('id, conversation_id, sender_id, type, body, attachment_storage_path, attachment_url, attachment_name, attachment_mime_type, attachment_size_bytes, is_edited, is_unsent, created_at, profiles(username, photo_url)')
+        .select('id, conversation_id, sender_id, type, body, attachment_storage_path, attachment_url, attachment_name, attachment_mime_type, attachment_size_bytes, is_edited, is_unsent, created_at, profiles!messages_sender_id_fkey(username, photo_url)')
         .eq('conversation_id', conversationId).order('created_at', ascending: false).limit(100);
     final messages = List<Map<String, dynamic>>.from(rows);
     for (final message in messages) {
