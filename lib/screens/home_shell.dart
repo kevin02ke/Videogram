@@ -9,6 +9,7 @@ import 'reels_screen.dart';
 import 'messaging_screen.dart';
 import 'earn_screen.dart';
 import 'announcements_screen.dart';
+import 'about_videogram_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -47,6 +48,7 @@ class _HomeShellState extends State<HomeShell> {
       _ProfileScreen(key: ValueKey(profileVersion)),
       const EarnScreen(),
       const AnnouncementsScreen(),
+      const AboutVideogramScreen(),
     ];
     return Scaffold(
       body: IndexedStack(index: index, children: screens),
