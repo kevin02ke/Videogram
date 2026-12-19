@@ -271,7 +271,7 @@ class _ReelPageState extends State<_ReelPage> {
         codec: 'h264',
       );
       progressSub = task.progress.listen((value) {
-        if (mounted) setState(() => downloadProgress = value.clamp(0.0, 1.0));
+        if (mounted) setState(() => downloadProgress = value.clamp(0.0, 1.0).toDouble());
       });
       final result = await task.done;
       rendered = File(result.path);
