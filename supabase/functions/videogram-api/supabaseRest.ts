@@ -149,7 +149,7 @@ interface TableSpec {
 const COLLECTION_TABLE_MAP: Record<string, TableSpec> = {
   users: { table: "profiles", pk: "id" },
   profiles: { table: "profiles", pk: "id" },
-  private_user_settings: { table: "private_user_settings", pk: "uid" },
+  private_user_settings: { table: "private_user_settings", pk: "user_id" },
   deletion_requests: { table: "deletion_requests", pk: "user_id" },
   follows: { table: "follows", pk: "id" },
   followRequests: { table: "follow_requests", pk: "id" },
@@ -269,10 +269,10 @@ function resolveDocPath(docPath: string): ResolvedDoc {
   if (parts.length === 4 && parts[0] === "users" && parts[2] === "private" && parts[3] === "settings") {
     return {
       table: "private_user_settings",
-      pk: "uid",
+      pk: "user_id",
       id: parts[1],
       path: clean,
-      extraColumns: { uid: parts[1] },
+      extraColumns: { user_id: parts[1] },
     };
   }
   if (parts.length === 4 && parts[0] === "users" && parts[2] === "notifications") {
