@@ -1,4 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:watermark_kit/watermark_kit.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import '../services/media_service.dart';
@@ -204,6 +208,8 @@ class _ReelPageState extends State<_ReelPage> {
   bool likeBusy = false;
   int likes = 0;
   bool showControls = false;
+  bool downloading = false;
+  double downloadProgress = 0;
 
   @override
   void initState() {
@@ -232,6 +238,56 @@ class _ReelPageState extends State<_ReelPage> {
 
   @override
   void dispose() { controller.dispose(); super.dispose(); }
+
+  Future<void> downloadWithWatermark() async {
+    if (downloading || !initialized) return;
+    setState(() { downloading = true; downloadProgress = 0; });
+    final http = HttpClient()..connectionTimeout = const Duration(seconds: 25);
+    File? original;
+    File? rendered;
+    StreamSubscription<double>? progressSub;
+    try {
+      final sourceUrl = widget.reel['signed_video_url']?.toString() ?? '';
+      if (!sourceUrl.startsWith('https://')) throw Exception('This video link is not available for download.');
+      final directory = await getTemporaryDirectory();
+      final safeId = widget.reel['id'].toString().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      original = File('${directory.path}/videogram_${safeId}_source.mp4');
+      final request = await http.getUrl(Uri.parse(sourceUrl));
+      final response = await request.close();
+      if (response.statusCode != HttpStatus.ok) {
+        throw Exception('Could not fetch the video (HTTP ${response.statusCode}).');
+      }
+      await response.pipe(original.openWrite());
+
+      final author = widget.reel['author_username']?.toString() ?? 'creator';
+      final task = await WatermarkKit().composeVideo(
+        inputVideoPath: original.path,
+        text: 'Videogram • @$author',
+        anchor: 'bottomRight',
+        margin: 24,
+        widthPercent: 0.24,
+        opacity: 0.78,
+        codec: 'h264',
+      );
+      progressSub = task.progress.listen((value) {
+        if (mounted) setState(() => downloadProgress = value.clamp(0.0, 1.0));
+      });
+      final result = await task.done;
+      rendered = File(result.path);
+      await Gal.putVideo(result.path, album: 'Videogram');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Watermarked video saved to your gallery.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Download failed: ${error.toString().replaceFirst('Exception: ', '')}')));
+    } finally {
+      await progressSub?.cancel();
+      http.close(force: true);
+      try { await original?.delete(); } catch (_) {}
+      try { await rendered?.delete(); } catch (_) {}
+      if (mounted) setState(() { downloading = false; downloadProgress = 0; });
+    }
+  }
 
   Future<void> toggleLike() async {
     if (likeBusy) return;
@@ -287,6 +343,17 @@ class _ReelPageState extends State<_ReelPage> {
           IconButton(onPressed: widget.onComments,
             icon: const Icon(Icons.mode_comment_outlined, size: 30)),
           Text((widget.reel['comment_count'] ?? 0).toString()),
+          const SizedBox(height: 18),
+          IconButton(
+            tooltip: downloading ? 'Applying Videogram watermark' : 'Download with watermark',
+            onPressed: downloading ? null : downloadWithWatermark,
+            icon: downloading
+              ? SizedBox(width: 30, height: 30, child: Stack(alignment: Alignment.center, children: [
+                  CircularProgressIndicator(value: downloadProgress > 0 ? downloadProgress : null, strokeWidth: 2.5, color: const Color(0xFFFF7890)),
+                  Text('${(downloadProgress * 100).round()}', style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold)),
+                ]))
+              : const Icon(Icons.download_rounded, size: 30)),
+          if (downloading) Text('${(downloadProgress * 100).round()}%', style: const TextStyle(fontSize: 11)),
           const SizedBox(height: 18),
           const Icon(Icons.share_outlined, size: 28),
         ])),
