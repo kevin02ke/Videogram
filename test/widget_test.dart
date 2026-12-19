@@ -2,9 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:videogram/app.dart';
 
 void main() {
-  testWidgets('shows setup notice when Supabase build secrets are absent', (tester) async {
+  testWidgets('shows branded setup notice when Supabase build secrets are absent', (tester) async {
     await tester.pumpWidget(const VideoGramApp());
     expect(find.text('Videogram'), findsOneWidget);
-    expect(find.textContaining('Supabase build settings are not configured'), findsOneWidget);
+    expect(find.text('Z3x Team'), findsOneWidget);
+    expect(find.text('App configuration required.'), findsOneWidget);
   });
 }
