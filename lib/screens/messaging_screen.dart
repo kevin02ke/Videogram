@@ -285,7 +285,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis), actions: [\n      IconButton(tooltip: 'Audio call', onPressed: () => startCall(video: false), icon: const Icon(Icons.call)),\n      IconButton(tooltip: 'Video call', onPressed: () => startCall(video: true), icon: const Icon(Icons.videocam)),\n    ]),
+    appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis), actions: [
+      IconButton(tooltip: 'Audio call', onPressed: () => startCall(video: false), icon: const Icon(Icons.call)),
+      IconButton(tooltip: 'Video call', onPressed: () => startCall(video: true), icon: const Icon(Icons.videocam)),
+    ]),
     body: Column(children: [
       Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(future: messages, builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
@@ -310,7 +313,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     if (attachment != null && attachment.isNotEmpty && kind == 'photo')
                       ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(attachment, width: 220, fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const Icon(Icons.broken_image))),
-                    if (kind == 'video' && attachment != null && attachment.isNotEmpty) VideoAttachmentPlayer(url: attachment),\n                    if (kind == 'video' && (attachment == null || attachment.isEmpty)) const Text('Video is unavailable'),
+                    if (kind == 'video' && attachment != null && attachment.isNotEmpty) VideoAttachmentPlayer(url: attachment),
+                    if (kind == 'video' && (attachment == null || attachment.isEmpty)) const Text('Video is unavailable'),
                     if (body.isNotEmpty) Text(body),
                     Text(item['is_unsent'] == true ? 'Message removed' : '', style: const TextStyle(fontSize: 10, color: Colors.white54)),
                   ]),
