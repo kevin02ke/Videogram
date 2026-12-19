@@ -35,6 +35,10 @@ class _PostCardState extends State<PostCard> {
       if (mounted) setState(() => busy = false);
     }
   }
+  void likeOnDoubleTap() {
+    if (!liked) toggleLike();
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = widget.post['profiles'] as Map<String, dynamic>? ?? {};
@@ -61,7 +65,7 @@ class _PostCardState extends State<PostCard> {
           trailing: const Icon(Icons.more_horiz),
         ),
         if (media.isNotEmpty && media.first.startsWith('http'))
-          GestureDetector(onDoubleTap: toggleLike, child: CachedNetworkImage(imageUrl: media.first, width: double.infinity, fit: BoxFit.cover,
+          GestureDetector(onDoubleTap: likeOnDoubleTap, child: CachedNetworkImage(imageUrl: media.first, width: double.infinity, fit: BoxFit.cover,
             placeholder: (_, __) => const SizedBox(height: 220,
               child: Center(child: CircularProgressIndicator())),
             errorWidget: (_, __, ___) => const SizedBox(height: 180,
