@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:watermark_kit/watermark_kit.dart';
@@ -285,13 +286,15 @@ class _ReelPageState extends State<_ReelPage> {
       await sink.close();
 
       final author = widget.reel['author_username']?.toString() ?? 'creator';
+      final animatedWatermark = (await rootBundle.load('assets/videogram_watermark.gif'))
+          .buffer.asUint8List();
       final task = await WatermarkKit().composeVideo(
         inputVideoPath: original.path,
-        text: 'Videogram • @$author',
+        watermarkImage: animatedWatermark,
         anchor: 'bottomRight',
         margin: 24,
-        widthPercent: 0.24,
-        opacity: 0.78,
+        widthPercent: 0.30,
+        opacity: 0.92,
         codec: 'h264',
       );
       progressSub = task.progress.listen((value) {
