@@ -133,6 +133,7 @@ async function initiateStkCollection(input: {
   merchantRequestId: string;
   checkoutRequestId: string;
   externalReference: string;
+  gatewayReference: string;
   customerMessage: string;
 }> {
   const authHeader = resolveBasicAuthHeader();
@@ -186,7 +187,8 @@ async function initiateStkCollection(input: {
   return {
     merchantRequestId: data.MerchantRequestID || data.merchant_request_id || "",
     checkoutRequestId: checkoutId,
-    externalReference: data.reference || input.accountReference,
+    externalReference: input.accountReference,
+    gatewayReference: data.reference || input.accountReference,
     customerMessage: "M-Pesa prompt sent to your phone. Enter your PIN to confirm.",
   };
 }
@@ -687,9 +689,9 @@ export async function handleInitiateWalletDeposit(req: Request): Promise<Respons
   const msisdn = normalizeKenyaMsisdn(String(body.phoneNumber || ""));
   const idempotencyKey = String(body.idempotencyKey || "").trim();
 
-  if (!Number.isInteger(amountKes) || amountKes < 10 || amountKes > 150000) {
+  if (!Number.isInteger(amountKes) || amountKes < 9 || amountKes > 150000) {
     return jsonResponse(
-      { error: "Amount must be a whole KES integer between KES 10 and KES 150,000." },
+      { error: "Amount must be a whole KES integer between KES 9 and KES 150,000." },
       400
     );
   }
@@ -847,7 +849,8 @@ export async function handleInitiateWalletDeposit(req: Request): Promise<Respons
             status: "pending",
             provider: "mpesa_gateway",
             providerReference: null,
-            externalReference, // Preserve the exact reference sent to PayHero for callback matching and status verification.
+            externalReference, // Merchant reference sent to PayHero.
+            gatewayReference: gatewayResp.gatewayReference, // Provider-side reference for PayHero status lookups.
             merchantRequestId: gatewayResp.merchantRequestId,
             checkoutRequestId: gatewayResp.checkoutRequestId,
             phoneNumberMasked: maskMsisdn(msisdn),
@@ -914,25 +917,56 @@ export async function handleMpesaGatewayCallback(req: Request): Promise<Response
   }
 
   const payload = await readJsonBody<{
+    status?: boolean;
     response?: {
       Amount?: number;
+      amount?: number;
       CheckoutRequestID?: string;
+      checkout_request_id?: string;
       ExternalReference?: string;
+      User_Reference?: string;
+      Transaction_Reference?: string;
+      reference?: string;
+      payment_reference?: string;
       MerchantRequestID?: string;
+      merchant_request_id?: string;
+      MPESA_Reference?: string;
       MpesaReceiptNumber?: string;
+      third_party_reference?: string;
       ResultCode?: number;
       ResultDesc?: string;
       Status?: string;
+      message?: string;
+      woocommerce_payment_status?: string;
     };
   }>(req);
 
-  const resp = payload.response;
-  if (!resp || (!resp.ExternalReference && !resp.CheckoutRequestID)) {
+  const raw = payload.response;
+  if (!raw) {
+    return jsonResponse({ ResultCode: 1, ResultDesc: "Invalid callback structure" }, 400);
+  }
+  const rawStatus = String(raw.Status || raw.woocommerce_payment_status || "").trim().toLowerCase();
+  const providerReference = String(raw.Transaction_Reference || raw.reference || raw.payment_reference || "").trim();
+  const resp = {
+    Amount: typeof raw.Amount === "number" ? raw.Amount : typeof raw.amount === "number" ? raw.amount : undefined,
+    CheckoutRequestID: raw.CheckoutRequestID || raw.checkout_request_id,
+    ExternalReference: raw.User_Reference || raw.ExternalReference,
+    MerchantRequestID: raw.MerchantRequestID || raw.merchant_request_id,
+    MpesaReceiptNumber: raw.MPESA_Reference || raw.MpesaReceiptNumber || raw.third_party_reference,
+    ResultCode: typeof raw.ResultCode === "number" ? raw.ResultCode
+      : payload.status === true || ["success","completed","paid"].includes(rawStatus) ? 0 : 1,
+    ResultDesc: raw.ResultDesc || raw.message || raw.Transaction_Reference || raw.woocommerce_payment_status || "",
+    Status: payload.status === true ? "success" : raw.Status || raw.woocommerce_payment_status || "failed",
+    TransactionReference: providerReference,
+  };
+
+  if (!resp.ExternalReference && !resp.CheckoutRequestID && !resp.TransactionReference) {
     return jsonResponse({ ResultCode: 1, ResultDesc: "Invalid callback structure" }, 400);
   }
 
   const externalRef = String(resp.ExternalReference || "").trim();
   const checkoutId = String(resp.CheckoutRequestID || "").trim();
+  const gatewayRef = String(resp.TransactionReference || "").trim();
 
   let txDocs = externalRef
     ? await runQuery({
@@ -941,6 +975,14 @@ export async function handleMpesaGatewayCallback(req: Request): Promise<Response
         limit: 1,
       })
     : [];
+
+  if (txDocs.length === 0 && gatewayRef) {
+    txDocs = await runQuery({
+      collectionId: "financialTransactions",
+      filters: [{ field: "gatewayReference", op: "EQUAL", value: gatewayRef }],
+      limit: 1,
+    });
+  }
 
   if (txDocs.length === 0 && checkoutId) {
     txDocs = await runQuery({
@@ -976,6 +1018,7 @@ export async function handleMpesaGatewayCallback(req: Request): Promise<Response
 
   if (isSuccess) {
     const verifyRef =
+      gatewayRef || String(txDoc.data.gatewayReference || "") ||
       externalRef || String(txDoc.data.externalReference || "") || checkoutId;
     if (isGatewayConfigured() && verifyRef) {
       const serverCheck = await queryGatewayTransactionStatus(verifyRef);
