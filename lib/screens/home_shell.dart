@@ -10,6 +10,7 @@ import 'messaging_screen.dart';
 import 'earn_screen.dart';
 import 'announcements_screen.dart';
 import 'about_videogram_screen.dart';
+import 'escrow_admin_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -49,6 +50,7 @@ class _HomeShellState extends State<HomeShell> {
       const EarnScreen(),
       const AnnouncementsScreen(),
       const AboutVideogramScreen(),
+      const EscrowAdminScreen(),
     ];
     return Scaffold(
       body: IndexedStack(index: index, children: screens),
