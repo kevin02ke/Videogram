@@ -1,5 +1,11 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/media_service.dart';
 
 class AnnouncementsScreen extends StatefulWidget {
   const AnnouncementsScreen({super.key});
@@ -40,8 +46,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     final title = TextEditingController();
     final body = TextEditingController();
     final form = GlobalKey<FormState>();
+    var shareToStory = true;
     final submit = await showDialog<bool>(context: context, builder: (dialogContext) =>
-      AlertDialog(
+      StatefulBuilder(builder: (dialogContext, setDialogState) => AlertDialog(
         title: const Text('Publish a Videogram update'),
         content: Form(key: form, child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min, children: [
@@ -52,6 +59,14 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             TextFormField(controller: body, maxLines: 6, maxLength: 5000,
               decoration: const InputDecoration(labelText: 'Announcement'),
               validator: (v) => (v ?? '').trim().length < 3 ? 'Add announcement details' : null),
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              value: shareToStory, dense: true, contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('Also share to Status'),
+              subtitle: const Text('Publish a public Videogram Updates story for 24 hours.'),
+              onChanged: (value) => setDialogState(() => shareToStory = value ?? false),
+            ),
           ],
         ))),
         actions: [
@@ -60,20 +75,31 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             if (form.currentState!.validate()) Navigator.pop(dialogContext, true);
           }, icon: const Icon(Icons.campaign_rounded), label: const Text('Publish')),
         ],
-      ));
+      )));
     if (submit == true && mounted) {
       setState(() => publishing = true);
       try {
+        final headline = title.text.trim();
+        final announcementBody = body.text.trim();
         await client.from('videogram_announcements').insert({
           'author_id': officialId,
-          'title': title.text.trim(),
-          'body': body.text.trim(),
+          'title': headline,
+          'body': announcementBody,
           'status': 'published',
           'published_at': DateTime.now().toUtc().toIso8601String(),
         });
+        if (shareToStory) {
+          try {
+            await _publishAnnouncementStory(headline, announcementBody);
+          } catch (storyError) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Update published, but its Status story failed: ${storyError.toString().replaceFirst('Exception: ', '')}')));
+          }
+        }
         if (mounted) {
           setState(() => announcements = loadAnnouncements());
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Update published to Videogram users.')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+            shareToStory ? 'Update published and shared to Status.' : 'Update published to Videogram users.')));
         }
       } catch (error) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -84,6 +110,58 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     }
     title.dispose();
     body.dispose();
+  }
+
+  Future<void> _publishAnnouncementStory(String headline, String announcementBody) async {
+    const width = 1080.0;
+    const height = 1920.0;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, width, height));
+    final background = Paint()..shader = ui.Gradient.linear(
+      const Offset(0, 0), const Offset(width, height),
+      const [Color(0xFF080A12), Color(0xFF301426), Color(0xFF111421)]);
+    canvas.drawRect(const Rect.fromLTWH(0, 0, width, height), background);
+    canvas.drawCircle(const Offset(850, 300), 260, Paint()..color = const Color(0x22FF3158));
+    canvas.drawCircle(const Offset(180, 1550), 320, Paint()..color = const Color(0x18B500EF));
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(64, 90, 952, 1740), const Radius.circular(72)),
+      Paint()..color = const Color(0x22FFFFFF)..style = PaintingStyle.stroke..strokeWidth = 3);
+
+    canvas.drawCircle(const Offset(540, 270), 92, Paint()..color = const Color(0xFFFF3158));
+    final play = Path()..moveTo(510, 218)..lineTo(510, 322)..lineTo(600, 270)..close();
+    canvas.drawPath(play, Paint()..color = Colors.white);
+
+    void drawText(String text, double top, double fontSize, Color color,
+        {FontWeight weight = FontWeight.w600, int maxLines = 4}) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: TextStyle(fontFamily: 'sans-serif',
+          fontSize: fontSize, color: color, fontWeight: weight, height: 1.25)),
+        textDirection: TextDirection.ltr, textAlign: TextAlign.center,
+        maxLines: maxLines, ellipsis: '…');
+      painter.layout(maxWidth: 900);
+      painter.paint(canvas, Offset((width - painter.width) / 2, top));
+    }
+
+    drawText('VIDEOGRAM OFFICIAL  •  WHAT’S NEW', 410, 30, const Color(0xFFFF9BB3), weight: FontWeight.w800, maxLines: 1);
+    drawText(headline, 535, 76, Colors.white, weight: FontWeight.w900, maxLines: 4);
+    drawText(announcementBody, 880, 42, const Color(0xFFE4E5ED), weight: FontWeight.w500, maxLines: 10);
+    drawText('NEW FEATURE  •  TAP TO EXPLORE IN VIDEOGRAM', 1510, 30, const Color(0xFFFF7890), weight: FontWeight.w800, maxLines: 2);
+    drawText('Videogram  |  Developed & maintained by Z3x Team', 1650, 24, const Color(0xFFB9BAC6), weight: FontWeight.w600, maxLines: 2);
+
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(width.toInt(), height.toInt());
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    if (byteData == null) throw Exception('Could not render announcement story.');
+    final directory = await getTemporaryDirectory();
+    final file = File('${directory.path}/videogram_update_${DateTime.now().microsecondsSinceEpoch}.png');
+    await file.writeAsBytes(byteData.buffer.asUint8List(), flush: true);
+    try {
+      await MediaService.instance.createStory(
+        file: XFile(file.path), video: false,
+        caption: 'Videogram Official • $headline', audience: 'public');
+    } finally {
+      try { await file.delete(); } catch (_) {}
+    }
   }
 
   @override
