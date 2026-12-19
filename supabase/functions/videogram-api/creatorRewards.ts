@@ -1087,7 +1087,6 @@ export async function handleEnterRewardCompetition(req: Request): Promise<Respon
     creatorUid: uid,
     creatorUsername: String(userDoc.data.username || verified.ctx.displayName),
     creatorFullName: String(userDoc.data.fullName || verified.ctx.displayName),
-    contentId: contentId || null,
     judgesScore,
     engagementScore,
     consistencyScore,
