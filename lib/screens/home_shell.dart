@@ -29,8 +29,7 @@ class _HomeShellState extends State<HomeShell> {
     setState(() {
       index = value;
       if (value == 2) reelsVersion++;
-      if (value == 5) activityVersion++;
-      if (value == 6) profileVersion++;
+      if (value == 4) profileVersion++;
     });
   }
 
@@ -43,11 +42,11 @@ class _HomeShellState extends State<HomeShell> {
     final screens = [
       FeedScreen(key: ValueKey(feedVersion), onNavigate: selectTab),
       const DiscoverScreen(),
-      ReelsScreen(key: ValueKey(reelsVersion), active: index == 2),
-      CreatePostScreen(onPublished: postPublished),
+      ReelsScreen(key: ValueKey(reelsVersion), active: index == 1),
       const InboxScreen(),
-      _ActivityScreen(key: ValueKey(activityVersion)),
       _ProfileScreen(key: ValueKey(profileVersion)),
+      CreatePostScreen(onPublished: postPublished),
+      _ActivityScreen(key: ValueKey(activityVersion)),
       const EarnScreen(),
       const AnnouncementsScreen(),
       const AboutVideogramScreen(),
@@ -69,17 +68,13 @@ class _HomeShellState extends State<HomeShell> {
               _InstagramNavIcon(icon: Icons.home_filled, outlineIcon: Icons.home_outlined,
                 selected: index == 0, onTap: () => selectTab(0)),
               _InstagramNavIcon(icon: Icons.smart_display, outlineIcon: Icons.smart_display_outlined,
-                selected: index == 2, onTap: () => selectTab(2)),
-              _InstagramNavIcon(icon: Icons.add_box, outlineIcon: Icons.add_box_outlined,
-                selected: index == 3, onTap: () => selectTab(3)),
-              _InstagramNavIcon(icon: Icons.send, outlineIcon: Icons.send_outlined,
-                selected: index == 4, onTap: () => selectTab(4), notificationDot: true),
-              _InstagramNavIcon(icon: Icons.search, outlineIcon: Icons.search,
                 selected: index == 1, onTap: () => selectTab(1)),
+              _InstagramNavIcon(icon: Icons.send, outlineIcon: Icons.send_outlined,
+                selected: index == 2, onTap: () => selectTab(2), notificationDot: true),
+              _InstagramNavIcon(icon: Icons.search, outlineIcon: Icons.search,
+                selected: index == 3, onTap: () => selectTab(3)),
               _InstagramNavIcon(icon: Icons.account_circle, outlineIcon: Icons.account_circle_outlined,
-                selected: index == 6, onTap: () => selectTab(6), notificationDot: true),
-              _InstagramNavIcon(icon: Icons.account_balance_wallet, outlineIcon: Icons.account_balance_wallet_outlined,
-                selected: index == 7, onTap: () => selectTab(7)),
+                selected: index == 4, onTap: () => selectTab(4), notificationDot: true),
             ],
           ),
         ),
