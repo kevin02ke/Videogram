@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
@@ -113,6 +114,26 @@ class MessagingService {
       'id': _id(), 'conversation_id': conversationId, 'sender_id': userId,
       'type': 'text', 'body': body,
     });
+  }
+
+  Future<void> sendVoiceNote(String conversationId, String localPath) async {
+    final file = File(localPath);
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) throw Exception('Recording is empty.');
+    final path = 'messages/$conversationId/$userId/${DateTime.now().microsecondsSinceEpoch}.m4a';
+    await client.storage.from('VideogramPrivate').uploadBinary(path, Uint8List.fromList(bytes),
+        fileOptions: const FileOptions(contentType: 'audio/mp4', upsert: false));
+    try {
+      await client.from('messages').insert({
+        'id': _id(), 'conversation_id': conversationId, 'sender_id': userId,
+        'type': 'voice', 'body': '',
+        'attachment_storage_path': path, 'attachment_name': 'voice_note.m4a',
+        'attachment_mime_type': 'audio/mp4', 'attachment_size_bytes': bytes.length,
+      });
+    } catch (_) {
+      await client.storage.from('VideogramPrivate').remove([path]);
+      rethrow;
+    }
   }
 
   Future<void> sendAttachment(String conversationId, XFile file, {required bool video}) async {

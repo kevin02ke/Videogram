@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/messaging_service.dart';
 import 'videogram_call_screen.dart';
@@ -197,6 +201,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
   late Future<List<Map<String, dynamic>>> messages;
   RealtimeChannel? channel;
   bool sending = false;
+  final AudioRecorder voiceRecorder = AudioRecorder();
+  bool recordingVoice = false;
+  bool cancelVoice = false;
+  String? voiceRecordingPath;
+  Duration voiceElapsed = Duration.zero;
+  Timer? voiceTimer;
   String get me => Supabase.instance.client.auth.currentUser!.id;
 
   @override
@@ -245,6 +255,62 @@ class _ConversationScreenState extends State<ConversationScreen> {
     } finally { if (mounted) setState(() => sending = false); }
   }
 
+  Future<void> startVoiceRecording() async {
+    if (sending || recordingVoice) return;
+    try {
+      final allowed = await voiceRecorder.hasPermission();
+      if (!allowed) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Allow microphone access to record a voice note.')));
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final path = '${dir.path}/videogram_voice_${DateTime.now().microsecondsSinceEpoch}.m4a';
+      await voiceRecorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 64000, sampleRate: 44100), path: path);
+      if (!mounted) { await voiceRecorder.cancel(); return; }
+      setState(() {
+        recordingVoice = true;
+        cancelVoice = false;
+        voiceRecordingPath = path;
+        voiceElapsed = Duration.zero;
+      });
+      voiceTimer?.cancel();
+      voiceTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted && recordingVoice) setState(() => voiceElapsed += const Duration(seconds: 1));
+      });
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not start recording: $error')));
+    }
+  }
+
+  Future<void> finishVoiceRecording({bool discard = false}) async {
+    if (!recordingVoice) return;
+    voiceTimer?.cancel();
+    final path = voiceRecordingPath;
+    setState(() { recordingVoice = false; sending = !discard; });
+    try {
+      final stoppedPath = await voiceRecorder.stop();
+      final actualPath = stoppedPath ?? path;
+      if (discard || actualPath == null) {
+        if (actualPath != null) await File(actualPath).delete().catchError((_) {});
+        return;
+      }
+      final file = File(actualPath);
+      if (!await file.exists() || await file.length() < 500) {
+        await file.delete().catchError((_) {});
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Voice note was too short.')));
+        return;
+      }
+      await MessagingService.instance.sendVoiceNote(widget.conversationId, actualPath);
+      await file.delete().catchError((_) {});
+      await reload();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Voice note failed to send: $error')));
+    } finally {
+      if (mounted) setState(() { sending = false; voiceRecordingPath = null; });
+    }
+  }
+
   Future<void> startCall({required bool video}) async {
     try {
       final members = await Supabase.instance.client.from('conversation_participants')
@@ -278,6 +344,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void dispose() {
     composer.dispose(); scroll.dispose();
+    voiceTimer?.cancel();
+    voiceRecorder.dispose();
     final active = channel;
     if (active != null) Supabase.instance.client.removeChannel(active);
     super.dispose();
@@ -315,6 +383,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
                         errorBuilder: (_, __, ___) => const Icon(Icons.broken_image))),
                     if (kind == 'video' && attachment != null && attachment.isNotEmpty) VideoAttachmentPlayer(url: attachment),
                     if (kind == 'video' && (attachment == null || attachment.isEmpty)) const Text('Video is unavailable'),
+                    if (kind == 'voice' && attachment != null && attachment.isNotEmpty)
+                      VoiceNotePlayer(url: attachment, mine: mine),
+                    if (kind == 'voice' && (attachment == null || attachment.isEmpty))
+                      const Text('Voice note is unavailable'),
+
                     if (body.isNotEmpty) Text(body),
                     Text(item['is_unsent'] == true ? 'Message removed' : '', style: const TextStyle(fontSize: 10, color: Colors.white54)),
                   ]),
@@ -324,12 +397,35 @@ class _ConversationScreenState extends State<ConversationScreen> {
       })),
       if (sending) const LinearProgressIndicator(minHeight: 2),
       SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 8), child: Row(children: [
-        IconButton(onPressed: sending ? null : () => attach(video: false), icon: const Icon(Icons.image_outlined)),
-        IconButton(onPressed: sending ? null : () => attach(video: true), icon: const Icon(Icons.video_library_outlined)),
-        Expanded(child: TextField(controller: composer, minLines: 1, maxLines: 4,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(hintText: 'Message...', contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12)))),
-        IconButton(onPressed: sending ? null : send, icon: const Icon(Icons.send, color: Color(0xFFFF3158))),
+        if (!recordingVoice) ...[
+          IconButton(onPressed: sending ? null : () => attach(video: false), icon: const Icon(Icons.image_outlined)),
+          IconButton(onPressed: sending ? null : () => attach(video: true), icon: const Icon(Icons.video_library_outlined)),
+          Expanded(child: TextField(controller: composer, minLines: 1, maxLines: 4,
+            onChanged: (_) => setState(() {}),
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(hintText: 'Message...', contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12)))),
+          if (composer.text.trim().isNotEmpty)
+            IconButton(onPressed: sending ? null : send, icon: const Icon(Icons.send, color: Color(0xFFFF3158)))
+          else
+            GestureDetector(
+              onLongPressStart: sending ? null : (_) => startVoiceRecording(),
+              onLongPressMoveUpdate: (details) {
+                if (details.offsetFromOrigin.dx < -90 && !cancelVoice) setState(() => cancelVoice = true);
+                if (details.offsetFromOrigin.dx >= -90 && cancelVoice) setState(() => cancelVoice = false);
+              },
+              onLongPressEnd: (_) => finishVoiceRecording(discard: cancelVoice),
+              child: Container(width: 48, height: 48, decoration: BoxDecoration(
+                color: const Color(0xFFFF3158), borderRadius: BorderRadius.circular(24)),
+                child: const Icon(Icons.mic, color: Colors.white)),
+            ),
+        ] else Expanded(child: Row(children: [
+          Icon(cancelVoice ? Icons.delete_outline : Icons.mic, color: cancelVoice ? Colors.orangeAccent : const Color(0xFFFF3158)),
+          const SizedBox(width: 8),
+          Text(cancelVoice ? 'Release to cancel' : 'Recording ${voiceElapsed.inMinutes.toString().padLeft(2, '0')}:${(voiceElapsed.inSeconds % 60).toString().padLeft(2, '0')}',
+            style: TextStyle(color: cancelVoice ? Colors.orangeAccent : Colors.white)),
+          const Spacer(),
+          const Text('Release to send', style: TextStyle(color: Colors.white54, fontSize: 12)),
+        ])),
       ]))),
     ]),
   );
@@ -359,6 +455,71 @@ class _VideoAttachmentPlayerState extends State<VideoAttachmentPlayer> {
       AspectRatio(aspectRatio: controller.value.aspectRatio, child: VideoPlayer(controller)),
       IconButton(onPressed: () { setState(() { controller.value.isPlaying ? controller.pause() : controller.play(); }); },
         icon: Icon(controller.value.isPlaying ? Icons.pause_circle : Icons.play_circle, size: 38)),
+    ]));
+  }
+}
+
+class VoiceNotePlayer extends StatefulWidget {
+  const VoiceNotePlayer({super.key, required this.url, required this.mine});
+  final String url;
+  final bool mine;
+  @override
+  State<VoiceNotePlayer> createState() => _VoiceNotePlayerState();
+}
+class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
+  late final AudioPlayer player;
+  PlayerState state = PlayerState.stopped;
+  double rate = 1.0;
+  Duration position = Duration.zero;
+  Duration duration = Duration.zero;
+  StreamSubscription<PlayerState>? stateSub;
+  StreamSubscription<Duration>? positionSub;
+  StreamSubscription<Duration>? durationSub;
+  @override
+  void initState() {
+    super.initState();
+    player = AudioPlayer();
+    stateSub = player.onPlayerStateChanged.listen((value) { if (mounted) setState(() => state = value); });
+    positionSub = player.onPositionChanged.listen((value) { if (mounted) setState(() => position = value); });
+    durationSub = player.onDurationChanged.listen((value) { if (mounted) setState(() => duration = value); });
+  }
+  Future<void> toggle() async {
+    try {
+      if (state == PlayerState.playing) {
+        await player.pause();
+      } else if (state == PlayerState.paused) {
+        await player.resume();
+      } else {
+        await player.play(UrlSource(widget.url));
+        await player.setPlaybackRate(rate);
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not play this voice note.')));
+    }
+  }
+  String clock(Duration value) => '${value.inMinutes.toString().padLeft(2, '0')}:${(value.inSeconds % 60).toString().padLeft(2, '0')}';
+  @override
+  void dispose() {
+    stateSub?.cancel(); positionSub?.cancel(); durationSub?.cancel(); player.dispose(); super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) {
+    final total = duration.inMilliseconds > 0 ? duration : position;
+    return SizedBox(width: 230, child: Row(mainAxisSize: MainAxisSize.min, children: [
+      IconButton(onPressed: toggle, icon: Icon(state == PlayerState.playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+        color: widget.mine ? Colors.white : const Color(0xFFFF3158), size: 36)),
+      Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SliderTheme(data: SliderTheme.of(context).copyWith(
+          trackHeight: 3, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5)),
+          child: Slider(value: total.inMilliseconds == 0 ? 0 : position.inMilliseconds.clamp(0, total.inMilliseconds).toDouble(),
+            max: total.inMilliseconds == 0 ? 1 : total.inMilliseconds.toDouble(),
+            onChanged: duration.inMilliseconds == 0 ? null : (value) => player.seek(Duration(milliseconds: value.round())))),
+        Text('${clock(position)} / ${clock(duration)}', style: const TextStyle(fontSize: 11, color: Colors.white70)),
+      ])),
+      PopupMenuButton<double>(tooltip: 'Playback speed', initialValue: rate, onSelected: (value) async {
+        setState(() => rate = value); await player.setPlaybackRate(value);
+      }, itemBuilder: (_) => const [PopupMenuItem(value: 1.0, child: Text('1×')), PopupMenuItem(value: 1.5, child: Text('1.5×')), PopupMenuItem(value: 2.0, child: Text('2×'))],
+        child: Padding(padding: const EdgeInsets.all(6), child: Text('${rate}×', style: const TextStyle(fontSize: 12)))),
     ]));
   }
 }
