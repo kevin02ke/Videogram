@@ -54,6 +54,21 @@ class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateM
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter your M-Pesa phone number.')));
       return;
     }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm deposit'),
+        content: Text('Add KES $value to your Videogram wallet using ${phone.text.trim()}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Confirm')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     setState(() { depositing = true; actionMessage = null; });
     try {
       final result = await MonetizationService.instance.deposit(amountKes: value, phone: phone.text);
@@ -153,7 +168,22 @@ class _WalletTab extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 18),
-        const Text('Add money with M-Pesa', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+        Row(children: [
+          const Expanded(child: Text('Add funds', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFF3158).withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFFF3158).withValues(alpha: 0.24)),
+            ),
+            child: const Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.shield_outlined, size: 14, color: Color(0xFFFF7890)),
+              SizedBox(width: 5),
+              Text('Z3x Team', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ]),
         const SizedBox(height: 8),
         TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount (KES)', prefixText: 'KES ')),
         const SizedBox(height: 10),
