@@ -60,10 +60,8 @@ class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateM
         title: const Text('Confirm deposit'),
         content: Text('Add KES $value to your Videogram wallet using ${phone.text.trim()}?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Confirm')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Confirm')),
         ],
       ),
     );
@@ -73,13 +71,54 @@ class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateM
     try {
       final result = await MonetizationService.instance.deposit(amountKes: value, phone: phone.text);
       if (!mounted) return;
+      final transactionId = result['transactionId']?.toString();
+      String status = (result['status']?.toString() ?? 'pending').toLowerCase();
+
+      // Keep the screen in a visibly active state while the customer approves the STK prompt.
       setState(() {
-        actionMessage = result['customerMessage']?.toString() ?? 'Payment request submitted. Check your phone for the M-Pesa prompt.';
-        wallet = MonetizationService.instance.walletOverview();
+        actionMessage = result['customerMessage']?.toString()
+          ?? 'M-Pesa request sent. Approve it on your phone to complete the deposit.';
       });
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(actionMessage!)));
+
+      if (transactionId != null && transactionId.isNotEmpty) {
+        // Payment status comes only from the authenticated server-side gateway verification.
+        for (var attempt = 0; attempt < 18 && status == 'pending'; attempt++) {
+          await Future.delayed(const Duration(seconds: 4));
+          if (!mounted) return;
+          try {
+            final verified = await MonetizationService.instance.verifyTransactionStatus(transactionId);
+            status = (verified['status']?.toString() ?? 'pending').toLowerCase();
+          } catch (_) {
+            // Temporary status-check failures must not be presented as a payment failure or success.
+          }
+        }
+      }
+
+      if (!mounted) return;
+      setState(() { wallet = MonetizationService.instance.walletOverview(); });
+      if (status == 'completed') {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => const _DepositCongratulationsDialog(amountKes: value),
+        );
+      } else if (status == 'failed' || status == 'timed_out' || status == 'cancelled') {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            icon: const Icon(Icons.error_outline_rounded, color: Colors.orangeAccent, size: 42),
+            title: const Text('Deposit not completed'),
+            content: const Text('M-Pesa did not confirm this payment. No wallet credit was made. You can try again.'),
+            actions: [FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Your payment is still being verified. Wallet balance updates after confirmation.')));
+      }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
     } finally {
       if (mounted) setState(() => depositing = false);
     }
@@ -339,4 +378,57 @@ class _ErrorPanel extends StatelessWidget {
   Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(
     'Could not load this section. Pull to refresh or try again.\n$message',
     textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))));
+}
+
+class _DepositCongratulationsDialog extends StatefulWidget {
+  const _DepositCongratulationsDialog({required this.amountKes});
+  final int amountKes;
+  @override
+  State<_DepositCongratulationsDialog> createState() => _DepositCongratulationsDialogState();
+}
+
+class _DepositCongratulationsDialogState extends State<_DepositCongratulationsDialog>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController controller = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 900))..forward();
+  late final Animation<double> scale = CurvedAnimation(
+    parent: controller, curve: Curves.elasticOut);
+  late final Animation<double> fade = CurvedAnimation(
+    parent: controller, curve: Curves.easeOut);
+
+  @override
+  void dispose() { controller.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: const Color(0xFF171A23),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+      child: FadeTransition(
+        opacity: fade,
+        child: ScaleTransition(
+          scale: scale,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.celebration_rounded, color: Color(0xFFFF3158), size: 66),
+            const SizedBox(height: 12),
+            const Text('Congratulations!',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            Text('KES ${widget.amountKes} deposit confirmed',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18, color: Color(0xFFFF7890), fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            const Text('Your Videogram wallet has been credited successfully.',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+            const SizedBox(height: 22),
+            SizedBox(width: double.infinity, child: FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Awesome!'))),
+          ]),
+        ),
+      ),
+    ),
+  );
 }
