@@ -151,6 +151,7 @@ class _ProfileScreenState extends State<_ProfileScreen> {
     final fullName = TextEditingController(text: data['full_name']?.toString() ?? '');
     final bio = TextEditingController(text: data['bio']?.toString() ?? '');
     final website = TextEditingController(text: data['website']?.toString() ?? '');
+    String visibility = data['account_visibility']?.toString() == 'private' ? 'private' : 'public';
     final formKey = GlobalKey<FormState>();
     final save = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('Edit profile'),
@@ -161,6 +162,13 @@ class _ProfileScreenState extends State<_ProfileScreen> {
           TextField(controller: fullName, decoration: const InputDecoration(labelText: 'Full name')),
           TextField(controller: bio, maxLines: 3, decoration: const InputDecoration(labelText: 'Bio')),
           TextField(controller: website, decoration: const InputDecoration(labelText: 'Website')),
+          const SizedBox(height: 10),
+          StatefulBuilder(builder: (context, updateDialog) => DropdownButtonFormField<String>(
+            value: visibility, decoration: const InputDecoration(labelText: 'Account privacy'),
+            items: const [DropdownMenuItem(value: 'public', child: Text('Public — anyone can follow')),
+              DropdownMenuItem(value: 'private', child: Text('Private — approve follow requests'))],
+            onChanged: (value) { if (value != null) updateDialog(() => visibility = value); },
+          )),
         ],
       ))),
       actions: [
@@ -172,7 +180,7 @@ class _ProfileScreenState extends State<_ProfileScreen> {
     if (save == true) {
       try {
         await PostService.instance.updateProfile(username: username.text,
-          fullName: fullName.text, bio: bio.text, website: website.text);
+          fullName: fullName.text, bio: bio.text, website: website.text, visibility: visibility);
         if (mounted) setState(() => profile = PostService.instance.loadProfile(currentUserId));
       } catch (_) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(

@@ -60,7 +60,7 @@ class PostService {
 
   Future<List<Map<String, dynamic>>> loadComments(String postId) async {
     final rows = await client.from('post_comments')
-      .select('id, post_id, author_id, body, created_at, profiles!posts_author_id_fkey(username, photo_url, verified_badge)')
+      .select('id, post_id, author_id, body, created_at, profiles!post_comments_author_id_fkey(username, photo_url, verified_badge)')
       .eq('post_id', postId).eq('status', 'active')
       .order('created_at', ascending: true).limit(100);
     return List<Map<String, dynamic>>.from(rows);
@@ -132,10 +132,11 @@ class PostService {
   }
 
   Future<void> updateProfile({required String username, required String fullName,
-      required String bio, required String website}) async {
+      required String bio, required String website, required String visibility}) async {
     await client.from('profiles').update({
       'username': username.trim(), 'full_name': fullName.trim(),
       'bio': bio.trim(), 'website': website.trim().isEmpty ? null : website.trim(),
+      'account_visibility': visibility,
     }).eq('id', userId);
   }
 
