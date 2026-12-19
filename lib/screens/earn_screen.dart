@@ -100,7 +100,7 @@ class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateM
         await showDialog<void>(
           context: context,
           barrierDismissible: false,
-          builder: (dialogContext) => const _DepositCongratulationsDialog(amountKes: value),
+          builder: (dialogContext) => _DepositCongratulationsDialog(amountKes: value),
         );
       } else if (status == 'failed' || status == 'timed_out' || status == 'cancelled') {
         await showDialog<void>(
