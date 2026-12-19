@@ -14,6 +14,7 @@ dependencies:
   cached_network_image: ^3.4.1
   image_picker: ^1.2.0
   video_player: ^2.10.0
+  wakelock_plus: ^1.3.3
   flutter_webrtc: ^1.8.0
   watermark_kit: ^2.2.0
   gal: ^2.3.3
