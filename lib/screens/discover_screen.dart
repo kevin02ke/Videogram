@@ -11,6 +11,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   List<Map<String, dynamic>> profiles = [];
   bool loading = false;
   String? error;
+  bool loadingSuggestions = true;
+  @override
+  void initState() { super.initState(); loadSuggestions(); }
+  Future<void> loadSuggestions() async {
+    try {
+      final result = await PostService.instance.loadPeopleYouMayKnow();
+      if (mounted && search.text.trim().isEmpty) setState(() => profiles = result);
+    } catch (_) {
+      if (mounted) setState(() => error = 'People suggestions are unavailable right now.');
+    } finally { if (mounted) setState(() => loadingSuggestions = false); }
+  }
   @override
   void dispose() { search.dispose(); super.dispose(); }
 
@@ -32,7 +43,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     body: Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: TextField(controller: search, onChanged: find,
-          decoration: InputDecoration(hintText: 'Search creators by username',
+          decoration: InputDecoration(hintText: 'Search people by real name',
             prefixIcon: const Icon(Icons.search),
             suffixIcon: IconButton(onPressed: () {
               search.clear();
@@ -41,11 +52,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       if (loading) const LinearProgressIndicator(),
       if (error != null) Padding(padding: const EdgeInsets.all(16), child: Text(error!)),
       Expanded(child: profiles.isEmpty
-        ? Center(child: Text(search.text.isEmpty ? 'Find creators to follow.'
-          : loading ? 'Searching…' : 'No creators found.'))
-        : ListView.builder(itemCount: profiles.length, itemBuilder: (context, index) {
-          final profile = profiles[index];
+        ? Center(child: Text(search.text.isEmpty
+          ? (loadingSuggestions ? 'Finding people you may know…' : 'No people to suggest yet.')
+          : loading ? 'Searching…' : 'No people found by that name.'))
+        : ListView.builder(itemCount: profiles.length + (search.text.trim().isEmpty ? 1 : 0), itemBuilder: (context, index) {
+          if (search.text.trim().isEmpty && index == 0) return const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Text('People you may know', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)));
+          final profile = profiles[index - (search.text.trim().isEmpty ? 1 : 0)];
           final username = profile['username']?.toString() ?? 'creator';
+          final fullName = profile['full_name']?.toString().trim() ?? '';
           return ListTile(
             leading: CircleAvatar(
               backgroundImage: profile['photo_url'] is String
@@ -53,14 +69,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               child: profile['photo_url'] == null
                 ? Text(username.isNotEmpty ? username[0].toUpperCase() : 'C') : null),
             title: Row(children: [
-              Flexible(child: Text('@$username')),
+              Flexible(child: Text(fullName.isNotEmpty ? fullName : '@$username')),
               if (profile['verified_badge'] == true)
                 const Padding(padding: EdgeInsets.only(left: 4),
                   child: Icon(Icons.verified, size: 16, color: Colors.lightBlueAccent)),
             ]),
-            subtitle: Text(profile['full_name']?.toString().isNotEmpty == true
-              ? profile['full_name'].toString()
-              : (profile['followers_count']?.toString() ?? '0') + ' followers'),
+            subtitle: Text('@$username · ' + (profile['followers_count']?.toString() ?? '0') + ' followers'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => CreatorProfileScreen(profileId: profile['id'].toString()))),
