@@ -42,6 +42,12 @@ import { CORS_HEADERS, jsonResponse } from "./rbac.ts";
 import {
   handleAdminExportFinancialReport,
   handleAdminGetFinanceOverview,
+  handleGetEscrowOrders,
+  handleCreateEscrowOrder,
+  handleReleaseEscrowOrder,
+  handleRefundEscrowOrder,
+  handleDisputeEscrowOrder,
+  handleAdminResolveEscrowOrder,
   handleAdminProcessRefundDecision,
   handleAdminReconcilePayment,
   handleGetWalletOverview,
@@ -106,6 +112,18 @@ Deno.serve(async (req: Request) => {
         return await handleAdminReconcilePayment(req);
       case "adminExportFinancialReport":
         return await handleAdminExportFinancialReport(req);
+      case "getEscrowOrders":
+        return await handleGetEscrowOrders(req);
+      case "createEscrowOrder":
+        return await handleCreateEscrowOrder(req);
+      case "releaseEscrowOrder":
+        return await handleReleaseEscrowOrder(req);
+      case "refundEscrowOrder":
+        return await handleRefundEscrowOrder(req);
+      case "disputeEscrowOrder":
+        return await handleDisputeEscrowOrder(req);
+      case "adminResolveEscrowOrder":
+        return await handleAdminResolveEscrowOrder(req);
 
       // Staff RBAC, Dashboard, Moderation & Tournament Oversight
       case "adminGetMyAccessProfile":
