@@ -1,4 +1,4 @@
-name: Build Videogram Android APK
+name: Build Videogram Signed Release APK
 on:
   workflow_dispatch:
   push:
@@ -40,7 +40,6 @@ jobs:
             '    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />',
           ]
           missing = [line for line in permissions if line not in s]
-          s = s.replace('<manifest', '<manifest', 1)
           pos = s.find('>', s.find('<manifest'))
           s = s[:pos + 1] + '\\n' + '\\n'.join(missing) + s[pos + 1:]
           p.write_text(s)
@@ -51,14 +50,52 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests
         run: flutter test
-      - name: Build debug APK
+      - name: Configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          flutter build apk --debug \
-            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release-keystore.jks
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/build.gradle.kts')
+          if not p.exists():
+              raise SystemExit('Expected android/app/build.gradle.kts; refusing to produce an unsigned APK.')
+          s = p.read_text()
+          signing = '''
+          signingConfigs {
+              create("release") {
+                  keyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").get()
+                  keyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").get()
+                  storeFile = file("release-keystore.jks")
+                  storePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").get()
+              }
+          }
+          '''
+          if 'create("release")' not in s:
+              s = s.replace('    buildTypes {', signing + '\\n    buildTypes {', 1)
+          s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+          if 'signingConfig = signingConfigs.getByName("release")' not in s:
+              s = s.replace('        release {', '        release {\\n            signingConfig = signingConfigs.getByName("release")', 1)
+          p.write_text(s)
+          PY
+      - name: Build signed release APK
+        run: |
+          flutter build apk --release \\
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \\
             --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+      - name: Verify APK signature
+        run: |
+          apksigner verify --verbose build/app/outputs/flutter-apk/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: videogram-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: videogram-signed-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
