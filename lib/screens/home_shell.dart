@@ -37,7 +37,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final screens = [
-      FeedScreen(key: ValueKey(feedVersion)),
+      FeedScreen(key: ValueKey(feedVersion), onNavigate: selectTab),
       const DiscoverScreen(),
       ReelsScreen(key: ValueKey(reelsVersion), active: index == 2),
       CreatePostScreen(onPublished: postPublished),
