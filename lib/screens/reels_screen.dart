@@ -285,7 +285,6 @@ class _ReelPageState extends State<_ReelPage> {
       await sink.flush();
       await sink.close();
 
-      final author = widget.reel['author_username']?.toString() ?? 'creator';
       final animatedWatermark = (await rootBundle.load('assets/videogram_watermark.gif'))
           .buffer.asUint8List();
       final task = await WatermarkKit().composeVideo(
