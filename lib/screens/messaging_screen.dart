@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/messaging_service.dart';
+import 'videogram_call_screen.dart';
+import 'package:video_player/video_player.dart';
 
 class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key});
@@ -243,6 +245,31 @@ class _ConversationScreenState extends State<ConversationScreen> {
     } finally { if (mounted) setState(() => sending = false); }
   }
 
+  Future<void> startCall({required bool video}) async {
+    try {
+      final members = await Supabase.instance.client.from('conversation_participants')
+          .select('user_id, username, full_name').eq('conversation_id', widget.conversationId);
+      final others = List<Map<String, dynamic>>.from(members)
+          .where((p) => p['user_id'].toString() != me).toList();
+      if (others.length != 1) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Calls are currently available in direct chats only.')));
+        return;
+      }
+      final peer = others.first;
+      final id = await MessagingService.instance.startCall(widget.conversationId,
+          peer['user_id'].toString(), video: video);
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => VideogramCallScreen(
+        callId: id, isCaller: true, video: video,
+        peerName: (peer['full_name']?.toString().isNotEmpty == true)
+            ? peer['full_name'].toString() : '@${peer['username'] ?? 'user'}')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not start call: $error')));
+    }
+  }
+
   Future<void> react(String id) async {
     try { await MessagingService.instance.react(id, '❤️'); await reload(); }
     catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not react to message.'))); }
@@ -258,7 +285,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+    appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis), actions: [\n      IconButton(tooltip: 'Audio call', onPressed: () => startCall(video: false), icon: const Icon(Icons.call)),\n      IconButton(tooltip: 'Video call', onPressed: () => startCall(video: true), icon: const Icon(Icons.videocam)),\n    ]),
     body: Column(children: [
       Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(future: messages, builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
@@ -283,7 +310,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     if (attachment != null && attachment.isNotEmpty && kind == 'photo')
                       ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(attachment, width: 220, fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const Icon(Icons.broken_image))),
-                    if (kind == 'video') const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.play_circle), SizedBox(width: 8), Text('Video attachment')]),
+                    if (kind == 'video' && attachment != null && attachment.isNotEmpty) VideoAttachmentPlayer(url: attachment),\n                    if (kind == 'video' && (attachment == null || attachment.isEmpty)) const Text('Video is unavailable'),
                     if (body.isNotEmpty) Text(body),
                     Text(item['is_unsent'] == true ? 'Message removed' : '', style: const TextStyle(fontSize: 10, color: Colors.white54)),
                   ]),
@@ -302,4 +329,32 @@ class _ConversationScreenState extends State<ConversationScreen> {
       ]))),
     ]),
   );
+}
+
+class VideoAttachmentPlayer extends StatefulWidget {
+  const VideoAttachmentPlayer({super.key, required this.url});
+  final String url;
+  @override
+  State<VideoAttachmentPlayer> createState() => _VideoAttachmentPlayerState();
+}
+class _VideoAttachmentPlayerState extends State<VideoAttachmentPlayer> {
+  late final VideoPlayerController controller;
+  @override
+  void initState() {
+    super.initState();
+    controller = VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      ..initialize().then((_) { if (mounted) setState(() {}); });
+  }
+  @override
+  void dispose() { controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    if (!controller.value.isInitialized) return const SizedBox(width: 220, height: 130,
+      child: Center(child: CircularProgressIndicator()));
+    return SizedBox(width: 240, child: Column(children: [
+      AspectRatio(aspectRatio: controller.value.aspectRatio, child: VideoPlayer(controller)),
+      IconButton(onPressed: () { setState(() { controller.value.isPlaying ? controller.pause() : controller.play(); }); },
+        icon: Icon(controller.value.isPlaying ? Icons.pause_circle : Icons.play_circle, size: 38)),
+    ]));
+  }
 }
