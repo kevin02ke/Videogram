@@ -1813,3 +1813,24 @@ export async function handleAdminResolveEscrowOrder(req: Request): Promise<Respo
   });
   return jsonResponse({ ok: true, result });
 }
+
+export async function handleAdminGetDisputedEscrowOrders(req: Request): Promise<Response> {
+  const verified = await requireStaffPermission(req, "finance.reconcile");
+  if (verified.error || !verified.ctx) return verified.error!;
+  const base = getSupabaseUrl();
+  const qs = new URLSearchParams({
+    select: "id,buyer_uid,seller_uid,title,description,amount_minor_units,currency,status,created_at,disputed_at,buyer:profiles!escrow_orders_buyer_uid_fkey(username,full_name),seller:profiles!escrow_orders_seller_uid_fkey(username,full_name),escrow_events!escrow_events_escrow_id_fkey(id,actor_uid,event_type,note,created_at)",
+    status: "eq.disputed",
+    order: "disputed_at.asc",
+    limit: "100",
+  });
+  const response = await fetch(`${base}/rest/v1/escrow_orders?${qs.toString()}`, {
+    method: "GET", headers: getServiceRoleHeaders(),
+  });
+  const rows = await response.json().catch(() => []);
+  if (!response.ok) {
+    const message = typeof rows?.message === "string" ? rows.message : "Could not load disputed escrow orders.";
+    return jsonResponse({ error: message }, response.status);
+  }
+  return jsonResponse({ orders: rows });
+}
