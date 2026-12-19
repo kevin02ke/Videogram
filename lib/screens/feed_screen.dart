@@ -28,8 +28,8 @@ class _FeedScreenState extends State<FeedScreen> {
     drawer: Drawer(
       child: SafeArea(child: Column(children: [
         const UserAccountsDrawerHeader(
-          accountName: Text('Videogram'),
-          accountEmail: Text('Z3x Team'),
+          accountName: Text('Videogram Official'),
+          accountEmail: Text('Developed & maintained by Z3x Team'),
           currentAccountPicture: CircleAvatar(
             backgroundColor: Color(0xFFFF3158),
             child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 34)),
@@ -61,13 +61,21 @@ class _FeedScreenState extends State<FeedScreen> {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (snapshot.hasError) return ListView(children: const [
-              SizedBox(height: 120), Icon(Icons.cloud_off_outlined, size: 48),
-              SizedBox(height: 12), Center(child: Text('Could not load feed. Pull down to retry.'))]);
+            if (snapshot.hasError) return ListView(children: [
+              const SizedBox(height: 96),
+              const Center(child: Icon(Icons.cloud_off_rounded, size: 56, color: Color(0xFFFF7890))),
+              const SizedBox(height: 14),
+              const Center(child: Text('Your feed could not connect', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+              const SizedBox(height: 8),
+              const Center(child: Padding(padding: EdgeInsets.symmetric(horizontal: 28), child: Text('Check your connection and try again. Your account and posts are safe.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)))),
+              const SizedBox(height: 18),
+              Center(child: FilledButton.icon(onPressed: refresh, icon: const Icon(Icons.refresh_rounded), label: const Text('Retry feed'))),
+            ]);
             final items = snapshot.data ?? [];
             if (items.isEmpty) return ListView(children: const [
-              SizedBox(height: 120), Icon(Icons.video_library_outlined, size: 52),
-              SizedBox(height: 14), Center(child: Text('Your feed is ready for its first post.'))]);
+              SizedBox(height: 96), Center(child: Icon(Icons.video_library_outlined, size: 56, color: Color(0xFFFF7890))),
+              SizedBox(height: 14), Center(child: Text('Your feed is just getting started', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+              SizedBox(height: 8), Center(child: Padding(padding: EdgeInsets.symmetric(horizontal: 28), child: Text('Follow creators or share your first post to bring your feed to life.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)))),]);
             return ListView.builder(padding: const EdgeInsets.only(bottom: 20),
               itemCount: items.length,
               itemBuilder: (context, index) => PostCard(post: items[index]));
