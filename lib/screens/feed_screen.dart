@@ -26,26 +26,35 @@ class _FeedScreenState extends State<FeedScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     drawer: Drawer(
+      width: MediaQuery.sizeOf(context).width * .78,
       child: SafeArea(child: Column(children: [
-        const UserAccountsDrawerHeader(
-          accountName: Text('Videogram Official'),
-          accountEmail: Text('Developed & maintained by Z3x Team'),
-          currentAccountPicture: CircleAvatar(
-            backgroundColor: Color(0xFFFF3158),
-            child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 34)),
-          decoration: BoxDecoration(color: Color(0xFF171A23)),
-        ),
-        _MenuDestination(icon: Icons.home_outlined, label: 'Home', destination: 0, onTap: navigateFromDrawer),
-        _MenuDestination(icon: Icons.explore_outlined, label: 'Discover', destination: 1, onTap: navigateFromDrawer),
-        _MenuDestination(icon: Icons.video_collection_outlined, label: 'Reels', destination: 2, onTap: navigateFromDrawer),
-        _MenuDestination(icon: Icons.add_circle_outline, label: 'Create post', destination: 3, onTap: navigateFromDrawer),
-        _MenuDestination(icon: Icons.forum_outlined, label: 'Messages', destination: 4, onTap: navigateFromDrawer),
-        _MenuDestination(icon: Icons.notifications_none, label: 'Activity', destination: 5, onTap: navigateFromDrawer),
-        _MenuDestination(icon: Icons.person_outline, label: 'Profile', destination: 6, onTap: navigateFromDrawer),
-        _MenuDestination(icon: Icons.account_balance_wallet_outlined, label: 'Earn & Wallet', destination: 7, onTap: navigateFromDrawer),
-        _MenuDestination(icon: Icons.campaign_outlined, label: 'What\'s New', destination: 8, onTap: navigateFromDrawer),
-        _MenuDestination(icon: Icons.info_outline_rounded, label: 'About Videogram', destination: 9, onTap: navigateFromDrawer),
-        _MenuDestination(icon: Icons.gavel_outlined, label: 'Escrow review (staff)', destination: 10, onTap: navigateFromDrawer),
+        Container(width: double.infinity, padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+          decoration: const BoxDecoration(color: Color(0xFF171A23)),
+          child: Row(children: [
+            const CircleAvatar(radius: 27, backgroundColor: Color(0xFFFF3158),
+              child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 32)),
+            const SizedBox(width: 12),
+            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Videogram Official', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              SizedBox(height: 4),
+              Text('Developed & maintained by Z3x Team',
+                style: TextStyle(fontSize: 10.5, color: Colors.white60)),
+            ])),
+          ])),
+        const Divider(height: 1, color: Color(0xFF30333D)),
+        Expanded(child: ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [
+          _MenuDestination(icon: Icons.home_outlined, label: 'Home', destination: 0, onTap: navigateFromDrawer),
+          _MenuDestination(icon: Icons.explore_outlined, label: 'Discover', destination: 1, onTap: navigateFromDrawer),
+          _MenuDestination(icon: Icons.video_collection_outlined, label: 'Reels', destination: 2, onTap: navigateFromDrawer),
+          _MenuDestination(icon: Icons.add_circle_outline, label: 'Create', destination: 3, onTap: navigateFromDrawer),
+          _MenuDestination(icon: Icons.forum_outlined, label: 'Messages', destination: 4, onTap: navigateFromDrawer),
+          _MenuDestination(icon: Icons.notifications_none, label: 'Activity', destination: 5, onTap: navigateFromDrawer),
+          _MenuDestination(icon: Icons.person_outline, label: 'Profile', destination: 6, onTap: navigateFromDrawer),
+          _MenuDestination(icon: Icons.account_balance_wallet_outlined, label: 'Wallet', destination: 7, onTap: navigateFromDrawer),
+          _MenuDestination(icon: Icons.campaign_outlined, label: 'What’s New', destination: 8, onTap: navigateFromDrawer),
+          _MenuDestination(icon: Icons.info_outline_rounded, label: 'About Videogram', destination: 9, onTap: navigateFromDrawer),
+          _MenuDestination(icon: Icons.gavel_outlined, label: 'Escrow review • Staff', destination: 10, onTap: navigateFromDrawer),
+        ])),
       ])),
     ),
     appBar: AppBar(
@@ -97,6 +106,12 @@ class _MenuDestination extends StatelessWidget {
   final ValueChanged<int> onTap;
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon), title: Text(label),
+    dense: true,
+    visualDensity: VisualDensity.compact,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+    minLeadingWidth: 34,
+    horizontalTitleGap: 10,
+    leading: Icon(icon, size: 21),
+    title: Text(label, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
     onTap: () => onTap(destination));
 }

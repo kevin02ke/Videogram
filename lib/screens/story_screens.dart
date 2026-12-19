@@ -146,9 +146,11 @@ class _StoryTrayState extends State<StoryTray> {
             ...entries.map((entry) {
               final first = entry.value.last;
               final isOwn = entry.key == ownId;
+              final official = first['author_full_name']?.toString() == 'Videogram Official';
               return _StoryBubble(
-                label: isOwn ? 'Your story' : (first['author_username']?.toString() ?? 'Creator'),
+                label: isOwn ? 'Your story' : official ? 'Videogram Updates' : (first['author_username']?.toString() ?? 'Creator'),
                 imageUrl: first['author_photo_url']?.toString(),
+                official: official,
                 onTap: () async {
                   await Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => StoryViewerScreen(stories: entry.value)));
@@ -167,11 +169,12 @@ class _StoryTrayState extends State<StoryTray> {
 
 class _StoryBubble extends StatelessWidget {
   const _StoryBubble({required this.label, required this.imageUrl,
-    required this.onTap, this.add = false});
+    required this.onTap, this.add = false, this.official = false});
   final String label;
   final String? imageUrl;
   final VoidCallback onTap;
   final bool add;
+  final bool official;
   @override
   Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
@@ -179,7 +182,7 @@ class _StoryBubble extends StatelessWidget {
       Stack(children: [
         Container(width: 66, height: 66, padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(shape: BoxShape.circle,
-            border: Border.all(color: add ? Colors.white24 : const Color(0xFFFF3158), width: 2)),
+            border: Border.all(color: add ? Colors.white24 : official ? const Color(0xFFB500EF) : const Color(0xFFFF3158), width: official ? 3 : 2)),
           child: CircleAvatar(
             backgroundImage: imageUrl != null ? NetworkImage(imageUrl!) : null,
             child: imageUrl == null ? const Icon(Icons.person_outline) : null)),
