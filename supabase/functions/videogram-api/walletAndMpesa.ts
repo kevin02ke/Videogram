@@ -1013,8 +1013,9 @@ export async function handleMpesaGatewayCallback(req: Request): Promise<Response
   }
 
   const txDoc = txDocs[0];
+  const callbackStatus = String(resp.Status || "").toLowerCase();
   const isSuccess =
-    String(resp.Status || "").toLowerCase() === "success" && resp.ResultCode === 0;
+    ["success", "completed", "paid"].includes(callbackStatus) && resp.ResultCode === 0;
 
   if (isSuccess) {
     const verifyRef =
