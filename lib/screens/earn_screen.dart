@@ -329,54 +329,119 @@ class _CreatorTab extends StatelessWidget {
   );
 }
 
-class _TournamentTab extends StatelessWidget {
+class _TournamentTab extends StatefulWidget {
   const _TournamentTab({required this.tournaments, required this.registrations, required this.onRegister, required this.kes});
   final Future<List<Map<String, dynamic>>> tournaments;
   final Future<List<Map<String, dynamic>>> registrations;
   final Future<void> Function(Map<String, dynamic>) onRegister;
   final String Function(dynamic) kes;
-
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
-    future: tournaments,
-    builder: (context, snapshot) {
+  State<_TournamentTab> createState() => _TournamentTabState();
+}
+class _TournamentTabState extends State<_TournamentTab> {
+  late Future<List<Map<String, dynamic>>> tournaments;
+  @override
+  void initState() { super.initState(); tournaments = widget.tournaments; }
+  Future<void> refresh() async {
+    final next = MonetizationService.instance.tournaments();
+    setState(() => tournaments = next);
+    await next;
+  }
+  Future<void> hostChallenge() async {
+    final title = TextEditingController();
+    final category = TextEditingController(text: 'Reels & Video');
+    final description = TextEditingController();
+    final rules = TextEditingController();
+    final participants = TextEditingController(text: '32');
+    final formKey = GlobalKey<FormState>();
+    final submit = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      title: const Text('Host a challenge'),
+      content: SingleChildScrollView(child: Form(key: formKey, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextFormField(controller: title, decoration: const InputDecoration(labelText: 'Challenge title'), validator: (v) => (v ?? '').trim().length < 4 ? 'Enter at least 4 characters' : null),
+        TextFormField(controller: category, decoration: const InputDecoration(labelText: 'Category')),
+        TextFormField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'Description'), validator: (v) => (v ?? '').trim().isEmpty ? 'Add a short description' : null),
+        TextFormField(controller: rules, maxLines: 3, decoration: const InputDecoration(labelText: 'Rules')),
+        TextFormField(controller: participants, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Maximum participants (2–256)'), validator: (v) { final n = int.tryParse((v ?? '').trim()); return n == null || n < 2 || n > 256 ? 'Choose between 2 and 256' : null; },
+      ]))),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () { if (formKey.currentState!.validate()) Navigator.pop(dialog, true); }, child: const Text('Submit for review'))]));
+    if (submit != true || !mounted) { title.dispose(); category.dispose(); description.dispose(); rules.dispose(); participants.dispose(); return; }
+    try {
+      final uid = Supabase.instance.client.auth.currentUser!.id;
+      final profile = await Supabase.instance.client.from('profiles').select('username,full_name').eq('id', uid).single();
+      final now = DateTime.now().toUtc();
+      final startAt = now.add(const Duration(days: 2));
+      final endAt = startAt.add(const Duration(days: 1));
+      await Supabase.instance.client.from('tournaments').insert({
+        'id': 'hosted_' + DateTime.now().microsecondsSinceEpoch.toString(),
+        'title': title.text.trim(),
+        'description': description.text.trim(),
+        'game_title': category.text.trim().isEmpty ? 'Community Challenge' : category.text.trim(),
+        'format': 'round_robin',
+        'rules': rules.text.trim(),
+        'entry_requirements': 'Public Videogram account; free entry.',
+        'status': 'draft',
+        'organizer_uid': uid,
+        'organizer_name': (profile['full_name']?.toString().trim().isNotEmpty == true ? profile['full_name'].toString() : profile['username'].toString()),
+        'max_participants': int.parse(participants.text.trim()),
+        'min_participants': 2,
+        'approval_required': false,
+        'registration_deadline': startAt.subtract(const Duration(days: 1)).toIso8601String(),
+        'starts_at': startAt.toIso8601String(),
+        'ends_at': endAt.toIso8601String(),
+        'prize_summary': 'Videogram community challenge trophy',
+        'entry_fee_minor_units': 0,
+        'is_cash_prize': false,
+      });
+      await refresh();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Challenge submitted. It will appear publicly after moderation approval.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not submit challenge: ' + error.toString().replaceFirst('Exception: ', ''))));
+    } finally { title.dispose(); category.dispose(); description.dispose(); rules.dispose(); participants.dispose(); }
+  }
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+    onRefresh: refresh,
+    child: FutureBuilder<List<Map<String, dynamic>>>(future: tournaments, builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
       if (snapshot.hasError) return _ErrorPanel(message: snapshot.error.toString());
       final items = snapshot.data ?? [];
-      return FutureBuilder<List<Map<String, dynamic>>>(future: registrations, builder: (context, regSnapshot) {
+      return FutureBuilder<List<Map<String, dynamic>>>(future: widget.registrations, builder: (context, regSnapshot) {
         final registered = <String, String>{};
-        for (final r in regSnapshot.data ?? <Map<String, dynamic>>[]) {
-          registered[r['tournament_id'].toString()] = r['status'].toString();
-        }
-        if (items.isEmpty) return const Center(child: Text('No tournaments are currently available.'));
-        return ListView.builder(padding: const EdgeInsets.all(12), itemCount: items.length, itemBuilder: (context, index) {
-          final t = items[index];
-          final id = t['id'].toString();
-          final reg = registered[id];
-          final fee = (t['entry_fee_minor_units'] as num?)?.toInt() ?? 0;
-          final deadline = t['registration_deadline']?.toString();
-          return Card(margin: const EdgeInsets.only(bottom: 12), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [const Icon(Icons.emoji_events, color: Color(0xFFFFC857)), const SizedBox(width: 8), Expanded(child: Text(t['title']?.toString() ?? 'Tournament', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))]),
-            const SizedBox(height: 6),
-            Text('${t['game_title'] ?? 'Game'} • ${t['format'] ?? 'Tournament'}'),
-            if ((t['description'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(t['description'].toString())),
-            const SizedBox(height: 10),
-            Wrap(spacing: 14, runSpacing: 8, children: [
-              Text('Entry: ${fee == 0 ? 'Free' : kes(fee)}'),
-              Text('Players: up to ${t['max_participants'] ?? 0}'),
-              Text('Prize: ${t['prize_summary'] ?? 'TBA'}'),
-            ]),
-            if (deadline != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Registration deadline: ${deadline.substring(0, deadline.length > 16 ? 16 : deadline.length)}', style: const TextStyle(color: Colors.white60))),
-            const SizedBox(height: 10),
-            Align(alignment: Alignment.centerRight, child: reg != null
-              ? Chip(label: Text(reg == 'approved' ? 'Registered' : reg))
-              : fee > 0
-                ? const Chip(avatar: Icon(Icons.lock_outline, size: 16), label: Text('Paid entry — payment setup required'))
-                : FilledButton.tonal(onPressed: () => onRegister(t), child: Text(t['approval_required'] == true ? 'Request to join' : 'Join tournament'))),
-          ])));
-        });
+        for (final r in regSnapshot.data ?? <Map<String, dynamic>>[]) { registered[r['tournament_id'].toString()] = r['status'].toString(); }
+        return ListView(padding: const EdgeInsets.all(12), children: [
+          Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFF33234D), Color(0xFF18243A)]), borderRadius: BorderRadius.circular(18)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Tournaments & Challenges', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 5), const Text('Join community competitions or host a free challenge.', style: TextStyle(color: Colors.white70)),
+              const SizedBox(height: 12), FilledButton.icon(onPressed: hostChallenge, icon: const Icon(Icons.add_circle_outline), label: const Text('Host a challenge')),
+            ])),
+          const SizedBox(height: 10),
+          if (items.isEmpty) const Padding(padding: EdgeInsets.all(28), child: Center(child: Text('No tournaments are available yet. You can submit a community challenge above.'))),
+          ...items.map((t) {
+            final id = t['id'].toString(); final reg = registered[id];
+            final fee = (t['entry_fee_minor_units'] as num?)?.toInt() ?? 0;
+            final deadline = t['registration_deadline']?.toString();
+            final draft = t['status'] == 'draft';
+            return Card(margin: const EdgeInsets.only(bottom: 12), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [const Icon(Icons.emoji_events, color: Color(0xFFFFC857)), const SizedBox(width: 8), Expanded(child: Text(t['title']?.toString() ?? 'Tournament', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))]),
+              const SizedBox(height: 6), Text((t['game_title'] ?? 'Game').toString() + ' • ' + (t['format'] ?? 'Tournament').toString()),
+              if ((t['description'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(t['description'].toString())),
+              const SizedBox(height: 10),
+              Wrap(spacing: 14, runSpacing: 8, children: [Text('Entry: ' + (fee == 0 ? 'Free' : widget.kes(fee))), Text('Players: up to ' + (t['max_participants'] ?? 0).toString()), Text('Prize: ' + (t['prize_summary'] ?? 'TBA').toString())]),
+              if (deadline != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Registration deadline: ' + deadline.substring(0, deadline.length > 16 ? 16 : deadline.length), style: const TextStyle(color: Colors.white60))),
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerRight, child: draft
+                ? const Chip(avatar: Icon(Icons.hourglass_top, size: 16), label: Text('Awaiting review'))
+                : reg != null ? Chip(label: Text(reg == 'approved' ? 'Registered' : reg))
+                : fee > 0 ? const Chip(avatar: Icon(Icons.lock_outline, size: 16), label: Text('Paid entry unavailable'))
+                : FilledButton.tonal(onPressed: () => widget.onRegister(t), child: Text(t['approval_required'] == true ? 'Request to join' : 'Join tournament'))),
+            ])));
+          }),
+        ]);
       });
-    },
+    }),
   );
 }
 

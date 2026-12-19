@@ -53,8 +53,8 @@ class MonetizationService {
 
   Future<List<Map<String, dynamic>>> tournaments() async {
     final rows = await client.from('tournaments')
-        .select('id,title,description,game_title,format,rules,entry_requirements,status,organizer_name,max_participants,min_participants,approval_required,registration_deadline,starts_at,ends_at,prize_summary,entry_fee_minor_units,is_cash_prize')
-        .neq('status', 'draft').order('starts_at', ascending: true, nullsFirst: false).limit(50);
+        .select('id,title,description,game_title,format,rules,entry_requirements,status,organizer_uid,organizer_name,max_participants,min_participants,approval_required,registration_deadline,starts_at,ends_at,prize_summary,entry_fee_minor_units,is_cash_prize')
+        .order('starts_at', ascending: true, nullsFirst: false).limit(50);
     return List<Map<String, dynamic>>.from(rows);
   }
 
