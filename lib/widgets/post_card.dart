@@ -61,11 +61,11 @@ class _PostCardState extends State<PostCard> {
           trailing: const Icon(Icons.more_horiz),
         ),
         if (media.isNotEmpty && media.first.startsWith('http'))
-          CachedNetworkImage(imageUrl: media.first, width: double.infinity, fit: BoxFit.cover,
+          GestureDetector(onDoubleTap: toggleLike, child: CachedNetworkImage(imageUrl: media.first, width: double.infinity, fit: BoxFit.cover,
             placeholder: (_, __) => const SizedBox(height: 220,
               child: Center(child: CircularProgressIndicator())),
             errorWidget: (_, __, ___) => const SizedBox(height: 180,
-              child: Center(child: Icon(Icons.broken_image_outlined)))),
+              child: Center(child: Icon(Icons.broken_image_outlined))))),
         Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
           child: Row(children: [
             IconButton(onPressed: busy ? null : toggleLike,
