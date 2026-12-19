@@ -37,6 +37,20 @@ class MonetizationService {
     });
   }
 
+  Future<List<Map<String, dynamic>>> verifiedSubscriptions() async {
+    final rows = await client.from('verified_subscriptions')
+        .select('id,tier_key,price_kes,status,verification_status,started_at,expires_at,created_at')
+        .eq('user_id', userId).order('created_at', ascending: false).limit(5);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<Map<String, dynamic>> purchaseVerifiedSubscription(String tierKey) async {
+    final result = await client.rpc('videogram_purchase_verified_subscription',
+      params: {'p_tier_key': tierKey});
+    if (result is Map) return Map<String, dynamic>.from(result);
+    return <String, dynamic>{};
+  }
+
   Future<List<Map<String, dynamic>>> tournaments() async {
     final rows = await client.from('tournaments')
         .select('id,title,description,game_title,format,rules,entry_requirements,status,organizer_name,max_participants,min_participants,approval_required,registration_deadline,starts_at,ends_at,prize_summary,entry_fee_minor_units,is_cash_prize')

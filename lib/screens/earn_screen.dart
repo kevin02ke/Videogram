@@ -23,7 +23,7 @@ class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
-    tabs = TabController(length: 3, vsync: this);
+    tabs = TabController(length: 4, vsync: this);
     reload();
   }
 
@@ -170,12 +170,14 @@ class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateM
         Tab(icon: Icon(Icons.account_balance_wallet_outlined), text: 'Wallet'),
         Tab(icon: Icon(Icons.stars_outlined), text: 'Creator'),
         Tab(icon: Icon(Icons.emoji_events_outlined), text: 'Tournaments'),
+        Tab(icon: Icon(Icons.verified_outlined), text: 'Verified'),
       ]),
     ),
     body: TabBarView(controller: tabs, children: [
       _WalletTab(future: wallet, amount: amount, phone: phone, depositing: depositing, onDeposit: deposit, kes: kes),
       _CreatorTab(creator: creator, rewards: rewards, kes: kes, onEnter: enterCompetition),
       _TournamentTab(tournaments: tournaments, registrations: registrations, onRegister: register, kes: kes),
+      const _VerifiedSubscriptionTab(),
     ]),
   );
 }
@@ -507,4 +509,83 @@ class _DepositCongratulationsDialogState extends State<_DepositCongratulationsDi
       ),
     ),
   );
+}
+class _VerifiedSubscriptionTab extends StatefulWidget {
+  const _VerifiedSubscriptionTab();
+  @override
+  State<_VerifiedSubscriptionTab> createState() => _VerifiedSubscriptionTabState();
+}
+class _VerifiedSubscriptionTabState extends State<_VerifiedSubscriptionTab> {
+  late Future<Map<String, dynamic>> wallet;
+  late Future<List<Map<String, dynamic>>> subscriptions;
+  bool busy = false;
+  @override
+  void initState() { super.initState(); refresh(); }
+  void refresh() { wallet = MonetizationService.instance.walletOverview(); subscriptions = MonetizationService.instance.verifiedSubscriptions(); }
+  String money(dynamic minor) => 'KES ' + ((minor is num ? minor : num.tryParse(minor.toString()) ?? 0) / 100).toStringAsFixed(2);
+  Future<void> purchase(String tierKey, String label, int price) async {
+    final accepted = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      title: Text('Subscribe to ' + label + '?'),
+      content: Text('KES ' + price.toString() + ' will be deducted from your Videogram wallet. Your badge remains pending until identity review is approved.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Not now')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Confirm purchase'))]));
+    if (accepted != true || !mounted) return;
+    setState(() => busy = true);
+    try {
+      final result = await MonetizationService.instance.purchaseVerifiedSubscription(tierKey);
+      if (!mounted) return;
+      setState(refresh);
+      await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
+        icon: const Icon(Icons.hourglass_top_rounded, color: Colors.lightBlueAccent, size: 44),
+        title: const Text('Verification review started'),
+        content: Text(result['message']?.toString() ?? 'Your subscription is pending identity review.'),
+        actions: [FilledButton(onPressed: () => Navigator.pop(dialog), child: const Text('Great'))]));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+    } finally { if (mounted) setState(() => busy = false); }
+  }
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+    onRefresh: () async { setState(refresh); await Future.wait([wallet, subscriptions]); },
+    child: ListView(padding: const EdgeInsets.all(16), children: [
+      Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF173B68), Color(0xFF272144)]), borderRadius: BorderRadius.circular(22)),
+        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Icon(Icons.verified_rounded, color: Color(0xFF60A5FA), size: 34), SizedBox(width: 10),
+            Text('Videogram Verified', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold))]),
+          SizedBox(height: 10), Text('Build trust with a reviewed identity badge and unlock exclusive creator perks.'),
+          SizedBox(height: 10), Text('Developed & maintained by Z3x Team', style: TextStyle(color: Colors.white60, fontSize: 12))])),
+      const SizedBox(height: 14),
+      FutureBuilder<Map<String, dynamic>>(future: wallet, builder: (context, snapshot) {
+        final data = Map<String, dynamic>.from(snapshot.data ?? {}); final w = Map<String, dynamic>.from(data['wallet'] ?? {});
+        return Card(child: ListTile(leading: const Icon(Icons.account_balance_wallet_outlined), title: const Text('Wallet balance'),
+          trailing: Text(money(w['availableMinorUnits']), style: const TextStyle(fontWeight: FontWeight.bold))));
+      }),
+      const SizedBox(height: 10),
+      _tierCard('verified_basic','Verified Basic',134,'Blue verification badge after review','Profile badge • trust indicators • basic profile effects'),
+      _tierCard('verified_plus','Verified Plus',399,'More ways to stand out','Basic benefits • premium profile styling • creator insights'),
+      _tierCard('verified_pro','Verified Pro',799,'A premium creator identity','Plus benefits • advanced profile effects • priority feature access'),
+      const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('Verification is not granted by payment alone. Your identity and account are reviewed; the badge is activated only after approval.',
+        style: TextStyle(color: Colors.white70, fontSize: 12)))),
+      const SizedBox(height: 14), const Text('Your verification status', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      FutureBuilder<List<Map<String, dynamic>>>(future: subscriptions, builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
+        if (snapshot.hasError) return Text('Could not load status: ' + snapshot.error.toString());
+        final rows = snapshot.data ?? [];
+        if (rows.isEmpty) return const ListTile(leading: Icon(Icons.info_outline), title: Text('No subscription yet'), subtitle: Text('Choose a tier above to begin identity review.'));
+        return Column(children: rows.map((row) => Card(child: ListTile(
+          leading: Icon(row['verification_status'] == 'approved' ? Icons.verified : Icons.pending_outlined,
+            color: row['verification_status'] == 'approved' ? Colors.lightBlueAccent : Colors.orangeAccent),
+          title: Text(row['tier_key'].toString().replaceAll('_',' ').toUpperCase()),
+          subtitle: Text('Subscription: ' + row['status'].toString() + ' • Identity: ' + row['verification_status'].toString()),
+          trailing: Text('KES ' + row['price_kes'].toString())))).toList());
+      }),
+    ]));
+  Widget _tierCard(String key, String name, int price, String headline, String perks) => Card(
+    margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)), Text(headline, style: const TextStyle(color: Colors.white70, fontSize: 12))])),
+        Text('KES ' + price.toString(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF60A5FA)))]),
+      const SizedBox(height: 8), Text(perks, style: const TextStyle(color: Colors.white60, fontSize: 12)), const SizedBox(height: 12),
+      FilledButton(onPressed: busy ? null : () => purchase(key,name,price), child: Text(busy ? 'Processing…' : 'Subscribe'))])));
 }
