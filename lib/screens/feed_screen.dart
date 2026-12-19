@@ -4,7 +4,8 @@ import '../widgets/post_card.dart';
 import 'story_screens.dart';
 
 class FeedScreen extends StatefulWidget {
-  const FeedScreen({super.key});
+  const FeedScreen({super.key, required this.onNavigate});
+  final ValueChanged<int> onNavigate;
   @override
   State<FeedScreen> createState() => _FeedScreenState();
 }
@@ -18,10 +19,39 @@ class _FeedScreenState extends State<FeedScreen> {
     setState(() => posts = next);
     await next;
   }
+  void navigateFromDrawer(int destination) {
+    Navigator.of(context).pop();
+    widget.onNavigate(destination);
+  }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('videogram',
-      style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -1)),
+    drawer: Drawer(
+      child: SafeArea(child: Column(children: [
+        const UserAccountsDrawerHeader(
+          accountName: Text('Videogram'),
+          accountEmail: Text('Z3x Team'),
+          currentAccountPicture: CircleAvatar(
+            backgroundColor: Color(0xFFFF3158),
+            child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 34)),
+          decoration: BoxDecoration(color: Color(0xFF171A23)),
+        ),
+        _MenuDestination(icon: Icons.home_outlined, label: 'Home', destination: 0, onTap: navigateFromDrawer),
+        _MenuDestination(icon: Icons.explore_outlined, label: 'Discover', destination: 1, onTap: navigateFromDrawer),
+        _MenuDestination(icon: Icons.video_collection_outlined, label: 'Reels', destination: 2, onTap: navigateFromDrawer),
+        _MenuDestination(icon: Icons.add_circle_outline, label: 'Create post', destination: 3, onTap: navigateFromDrawer),
+        _MenuDestination(icon: Icons.forum_outlined, label: 'Messages', destination: 4, onTap: navigateFromDrawer),
+        _MenuDestination(icon: Icons.notifications_none, label: 'Activity', destination: 5, onTap: navigateFromDrawer),
+        _MenuDestination(icon: Icons.person_outline, label: 'Profile', destination: 6, onTap: navigateFromDrawer),
+        _MenuDestination(icon: Icons.account_balance_wallet_outlined, label: 'Earn & Wallet', destination: 7, onTap: navigateFromDrawer),
+      ])),
+    ),
+    appBar: AppBar(
+      leading: Builder(builder: (context) => IconButton(
+        tooltip: 'Open menu',
+        icon: const Icon(Icons.menu_rounded),
+        onPressed: () => Scaffold.of(context).openDrawer())),
+      title: const Text('videogram',
+        style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -1)),
       actions: [IconButton(onPressed: refresh, icon: const Icon(Icons.refresh_rounded))]),
     body: Column(children: [
       StoryTray(key: ValueKey(storyVersion), onChanged: () => setState(() => storyVersion++)),
@@ -46,4 +76,16 @@ class _FeedScreenState extends State<FeedScreen> {
       )),
     ]),
   );
+}
+
+class _MenuDestination extends StatelessWidget {
+  const _MenuDestination({required this.icon, required this.label, required this.destination, required this.onTap});
+  final IconData icon;
+  final String label;
+  final int destination;
+  final ValueChanged<int> onTap;
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: Icon(icon), title: Text(label),
+    onTap: () => onTap(destination));
 }
