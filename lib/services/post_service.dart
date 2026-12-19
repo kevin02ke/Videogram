@@ -82,6 +82,30 @@ class PostService {
     return List<Map<String, dynamic>>.from(rows);
   }
 
+  Future<List<Map<String, dynamic>>> loadPeopleYouMayKnow() async {
+    final ownFollowing = await client.from('follows').select('following_id')
+      .eq('follower_id', userId).eq('status', 'accepted').limit(500);
+    final followingIds = ownFollowing.map((row) => row['following_id'].toString()).toSet();
+    if (followingIds.isEmpty) {
+      final profiles = await client.from('profiles')
+        .select('id, username, full_name, bio, photo_url, verified_badge, account_visibility, followers_count, posts_count')
+        .eq('account_status', 'active').neq('id', userId)
+        .order('followers_count', ascending: false).limit(15);
+      return List<Map<String, dynamic>>.from(profiles);
+    }
+    final mutualNetwork = await client.from('follows').select('follower_id')
+      .inFilter('following_id', followingIds.toList()).eq('status', 'accepted')
+      .neq('follower_id', userId).limit(500);
+    final candidateIds = mutualNetwork.map((row) => row['follower_id'].toString())
+      .where((id) => id != userId && !followingIds.contains(id)).toSet().toList();
+    if (candidateIds.isEmpty) return [];
+    final profiles = await client.from('profiles')
+      .select('id, username, full_name, bio, photo_url, verified_badge, account_visibility, followers_count, posts_count')
+      .eq('account_status', 'active').inFilter('id', candidateIds)
+      .order('followers_count', ascending: false).limit(20);
+    return List<Map<String, dynamic>>.from(profiles);
+  }
+
   Future<bool> isFollowing(String targetId) async {
     final row = await client.from('follows').select('status')
       .eq('follower_id', userId).eq('following_id', targetId).eq('status', 'accepted').maybeSingle();
