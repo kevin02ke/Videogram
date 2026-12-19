@@ -18,6 +18,7 @@ class _ReelComposerScreenState extends State<ReelComposerScreen> {
   final caption = TextEditingController();
   XFile? video;
   bool busy = false;
+  bool allowDownloads = true;
   String? error;
 
   @override
@@ -35,7 +36,8 @@ class _ReelComposerScreenState extends State<ReelComposerScreen> {
     try {
       final tags = RegExp(r'#([A-Za-z0-9_]+)').allMatches(caption.text)
         .map((match) => match.group(1)!).toSet().toList();
-      await MediaService.instance.createReel(file: video!, caption: caption.text, hashtags: tags);
+      await MediaService.instance.createReel(file: video!, caption: caption.text,
+        hashtags: tags, allowDownloads: allowDownloads);
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
       if (mounted) setState(() => error = 'Could not publish reel. Check the video format, size and connection.');
@@ -64,6 +66,12 @@ class _ReelComposerScreenState extends State<ReelComposerScreen> {
         decoration: const InputDecoration(labelText: 'Write a caption',
           hintText: 'Add a description and #hashtags')),
       const SizedBox(height: 10),
+      SwitchListTile(
+        value: allowDownloads, dense: true, contentPadding: EdgeInsets.zero,
+        title: const Text('Allow downloads'),
+        subtitle: const Text('Viewers can save this Reel with a Videogram watermark.'),
+        onChanged: busy ? null : (value) => setState(() => allowDownloads = value),
+      ),
       const Text('Reels are uploaded privately and served only to viewers allowed by the reel audience rules.',
         style: TextStyle(color: Colors.white60)),
       if (error != null) Padding(padding: const EdgeInsets.only(top: 12),
@@ -304,6 +312,7 @@ class _ReelPageState extends State<_ReelPage> {
   @override
   Widget build(BuildContext context) {
     final author = widget.reel['author_username']?.toString() ?? 'creator';
+    final downloadAllowed = widget.reel['allow_downloads'] != false;
     return GestureDetector(
       onTap: () {
         if (!initialized) return;
@@ -346,14 +355,17 @@ class _ReelPageState extends State<_ReelPage> {
           Text((widget.reel['comment_count'] ?? 0).toString()),
           const SizedBox(height: 18),
           IconButton(
-            tooltip: downloading ? 'Applying Videogram watermark' : 'Download with watermark',
-            onPressed: downloading ? null : downloadWithWatermark,
-            icon: downloading
-              ? SizedBox(width: 30, height: 30, child: Stack(alignment: Alignment.center, children: [
-                  CircularProgressIndicator(value: downloadProgress > 0 ? downloadProgress : null, strokeWidth: 2.5, color: const Color(0xFFFF7890)),
-                  Text('${(downloadProgress * 100).round()}', style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold)),
-                ]))
-              : const Icon(Icons.download_rounded, size: 30)),
+            tooltip: !downloadAllowed ? 'Creator disabled downloads'
+              : downloading ? 'Applying Videogram watermark' : 'Download with watermark',
+            onPressed: !downloadAllowed || downloading ? null : downloadWithWatermark,
+            icon: !downloadAllowed
+              ? const Icon(Icons.download_for_offline_outlined, size: 30, color: Colors.white38)
+              : downloading
+                ? SizedBox(width: 30, height: 30, child: Stack(alignment: Alignment.center, children: [
+                    CircularProgressIndicator(value: downloadProgress > 0 ? downloadProgress : null, strokeWidth: 2.5, color: const Color(0xFFFF7890)),
+                    Text('${(downloadProgress * 100).round()}', style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold)),
+                  ]))
+                : const Icon(Icons.download_rounded, size: 30)),
           if (downloading) Text('${(downloadProgress * 100).round()}%', style: const TextStyle(fontSize: 11)),
           const SizedBox(height: 18),
           const Icon(Icons.share_outlined, size: 28),

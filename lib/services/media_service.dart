@@ -125,7 +125,7 @@ class MediaService {
   }
 
   Future<void> createReel({required XFile file, required String caption,
-      required List<String> hashtags}) async {
+      required List<String> hashtags, bool allowDownloads = true}) async {
     final creator = await _creator();
     final path = await _upload(file, 'reels', video: true);
     final id = 'reel-${userId}-${DateTime.now().microsecondsSinceEpoch}';
@@ -138,6 +138,7 @@ class MediaService {
         'author_visibility': creator['account_visibility'] ?? 'public',
         'caption': caption.trim(), 'video_url': path, 'storage_path': path,
         'duration_ms': 0, 'hashtags': hashtags, 'visibility': 'public',
+        'allow_downloads': allowDownloads,
         'status': 'active', 'processing_status': 'ready',
       });
     } catch (_) {
