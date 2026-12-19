@@ -283,7 +283,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
-  Future<void> _deleteVoiceTempFile(String path) async {\n    try { await File(path).delete(); } catch (_) {}\n  }\n\n  Future<void> finishVoiceRecording({bool discard = false}) async {
+  Future<void> _deleteVoiceTempFile(String path) async {
+    try {
+      await File(path).delete();
+    } catch (_) {
+      // Best-effort cleanup for temporary recordings.
+    }
+  }
+
+  Future<void> finishVoiceRecording({bool discard = false}) async {
     if (!recordingVoice) return;
     voiceTimer?.cancel();
     final path = voiceRecordingPath;
@@ -302,7 +310,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         return;
       }
       await MessagingService.instance.sendVoiceNote(widget.conversationId, actualPath);
-      await file.delete().catchError((_) {});
+      await _deleteVoiceTempFile(actualPath);
       await reload();
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Voice note failed to send: $error')));
