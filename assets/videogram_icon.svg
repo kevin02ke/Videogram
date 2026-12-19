@@ -1,9 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-<defs><radialGradient id="bg" cx="30%" cy="18%" r="90%"><stop offset="0" stop-color="#25102a"/><stop offset=".58" stop-color="#090b10"/><stop offset="1" stop-color="#020306"/></radialGradient><linearGradient id="pink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9acb"/><stop offset=".35" stop-color="#ff3158"/><stop offset="1" stop-color="#b500ef"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="24"/></filter></defs>
-<rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
-<rect x="72" y="72" width="880" height="880" rx="210" fill="none" stroke="#ff2c99" stroke-width="24" opacity=".5" filter="url(#glow)"/>
-<rect x="82" y="82" width="860" height="860" rx="200" fill="none" stroke="url(#pink)" stroke-width="18"/>
-<path d="M386 278 Q345 255 330 300 L330 724 Q330 778 384 748 L742 555 Q795 524 742 489 Z" fill="url(#pink)" stroke="#ffb4e0" stroke-width="12" stroke-linejoin="round"/>
-<path d="M400 315 L690 506 Q724 527 690 546 L400 710 Q365 730 365 690 L365 335 Q365 292 400 315Z" fill="url(#pink)" opacity=".95"/>
-<path d="M390 320 L675 505" stroke="#fff0fa" stroke-width="14" stroke-linecap="round" opacity=".55"/>
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7448F4"/>
+      <stop offset=".48" stop-color="#B43DD6"/>
+      <stop offset="1" stop-color="#FF3158"/>
+    </linearGradient>
+    <linearGradient id="play" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD5E5"/>
+      <stop offset="1" stop-color="#FF6F9E"/>
+    </linearGradient>
+    <radialGradient id="background" cx=".5" cy=".25" r=".9">
+      <stop offset="0" stop-color="#131320"/>
+      <stop offset="1" stop-color="#090B10"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="240" fill="url(#background)"/>
+  <rect x="238" y="238" width="548" height="548" rx="166" fill="none" stroke="url(#frame)" stroke-width="76"/>
+  <path d="M430 362 Q430 338 454 352 L658 488 Q692 512 658 536 L454 672 Q430 688 430 660 Z" fill="url(#play)"/>
+  <circle cx="704" cy="322" r="49" fill="#00B889"/>
 </svg>
