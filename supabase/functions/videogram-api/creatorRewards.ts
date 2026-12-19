@@ -1084,9 +1084,10 @@ export async function handleEnterRewardCompetition(req: Request): Promise<Respon
   const entryPayload: Record<string, unknown> = {
     entryId,
     competitionId: compId,
-    creatorUid: uid,
-    creatorUsername: String(userDoc.data.username || verified.ctx.displayName),
-    creatorFullName: String(userDoc.data.fullName || verified.ctx.displayName),
+    // reward_entries uses the canonical Postgres columns uid/username/full_name.
+    uid,
+    username: String(userDoc.data.username || verified.ctx.displayName),
+    fullName: String(userDoc.data.fullName || verified.ctx.displayName),
     judgesScore,
     engagementScore,
     consistencyScore,
@@ -1166,7 +1167,7 @@ export async function handleCastRewardVote(req: Request): Promise<Response> {
   if (String(compDoc.data.status || "") !== "active") {
     return jsonResponse({ error: "Voting is closed for this competition." }, 400);
   }
-  if (String(entryDoc.data.creatorUid || "") === voterUid) {
+  if (String(entryDoc.data.uid || entryDoc.data.creatorUid || "") === voterUid) {
     return jsonResponse({ error: "You cannot vote for your own entry." }, 400);
   }
 
