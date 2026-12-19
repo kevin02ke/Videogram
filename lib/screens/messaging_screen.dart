@@ -283,7 +283,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
-  Future<void> finishVoiceRecording({bool discard = false}) async {
+  Future<void> _deleteVoiceTempFile(String path) async {\n    try { await File(path).delete(); } catch (_) {}\n  }\n\n  Future<void> finishVoiceRecording({bool discard = false}) async {
     if (!recordingVoice) return;
     voiceTimer?.cancel();
     final path = voiceRecordingPath;
@@ -292,12 +292,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final stoppedPath = await voiceRecorder.stop();
       final actualPath = stoppedPath ?? path;
       if (discard || actualPath == null) {
-        if (actualPath != null) await File(actualPath).delete().catchError((_) {});
+        if (actualPath != null) await _deleteVoiceTempFile(actualPath);
         return;
       }
       final file = File(actualPath);
       if (!await file.exists() || await file.length() < 500) {
-        await file.delete().catchError((_) {});
+        await _deleteVoiceTempFile(actualPath);
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Voice note was too short.')));
         return;
       }

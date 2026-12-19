@@ -54,17 +54,35 @@ class _HomeShellState extends State<HomeShell> {
     ];
     return Scaffold(
       body: IndexedStack(index: index, children: screens),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: const [0, 1, 3, 4, 6].contains(index) ? const [0, 1, 3, 4, 6].indexOf(index) : 0,
-        onDestinationSelected: (value) => selectTab(const [0, 1, 3, 4, 6][value]),
-        backgroundColor: const Color(0xFF11141C),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Discover'),
-          NavigationDestination(icon: Icon(Icons.add_circle_outline), selectedIcon: Icon(Icons.add_circle), label: 'Create'),
-          NavigationDestination(icon: Icon(Icons.forum_outlined), selectedIcon: Icon(Icons.forum), label: 'Chats'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
-        ]),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          height: 64,
+          decoration: const BoxDecoration(
+            color: Color(0xFF11141C),
+            border: Border(top: BorderSide(color: Color(0xFF242631), width: 0.6)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _InstagramNavIcon(icon: Icons.home_filled, outlineIcon: Icons.home_outlined,
+                selected: index == 0, onTap: () => selectTab(0)),
+              _InstagramNavIcon(icon: Icons.smart_display, outlineIcon: Icons.smart_display_outlined,
+                selected: index == 2, onTap: () => selectTab(2)),
+              _InstagramNavIcon(icon: Icons.add_box, outlineIcon: Icons.add_box_outlined,
+                selected: index == 3, onTap: () => selectTab(3)),
+              _InstagramNavIcon(icon: Icons.send, outlineIcon: Icons.send_outlined,
+                selected: index == 4, onTap: () => selectTab(4), notificationDot: true),
+              _InstagramNavIcon(icon: Icons.search, outlineIcon: Icons.search,
+                selected: index == 1, onTap: () => selectTab(1)),
+              _InstagramNavIcon(icon: Icons.account_circle, outlineIcon: Icons.account_circle_outlined,
+                selected: index == 6, onTap: () => selectTab(6), notificationDot: true),
+              _InstagramNavIcon(icon: Icons.account_balance_wallet, outlineIcon: Icons.account_balance_wallet_outlined,
+                selected: index == 7, onTap: () => selectTab(7)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -236,5 +254,36 @@ class _ProfileStat extends StatelessWidget {
           if (onTap != null) const Icon(Icons.chevron_right, size: 14, color: Colors.white38),
         ]),
       ])),
+  );
+}
+
+class _InstagramNavIcon extends StatelessWidget {
+  const _InstagramNavIcon({required this.icon, required this.outlineIcon,
+    required this.selected, required this.onTap, this.notificationDot = false});
+  final IconData icon;
+  final IconData outlineIcon;
+  final bool selected;
+  final bool notificationDot;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(12),
+    child: SizedBox(width: 44, height: 56, child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Stack(clipBehavior: Clip.none, children: [
+          Icon(selected ? icon : outlineIcon, size: 27, color: selected ? Colors.white : const Color(0xFFE8E8EC)),
+          if (notificationDot)
+            Positioned(right: -4, bottom: -1, child: Container(width: 8, height: 8,
+              decoration: const BoxDecoration(color: Color(0xFFFF3158), shape: BoxShape.circle))),
+        ]),
+        const SizedBox(height: 3),
+        AnimatedContainer(duration: const Duration(milliseconds: 180),
+          width: selected ? 16 : 0, height: 2.5,
+          decoration: BoxDecoration(color: const Color(0xFFFF3158), borderRadius: BorderRadius.circular(2))),
+      ],
+    )),
   );
 }
