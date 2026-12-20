@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/post_service.dart';
+import 'tournament_hub_screen.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
@@ -41,6 +42,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Discover')),
     body: Column(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Container(
+        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF272B3B), Color(0xFF171A24)]), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF343747))),
+        child: ListTile(
+          leading: const CircleAvatar(backgroundColor: Color(0xFFFF3158), child: Icon(Icons.sports_esports, color: Colors.white)),
+          title: const Text('eFootball Tournament Hub', style: TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: const Text('Join competitions · Track your matches', style: TextStyle(color: Colors.white60, fontSize: 12)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TournamentHubScreen())),
+        ),
+      )),
       Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: TextField(controller: search, onChanged: find,
           decoration: InputDecoration(hintText: 'Search people by real name',
