@@ -130,6 +130,7 @@ class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
     setState(() => followBusy = true);
     try {
       final hadEdge = following || followRequested;
+      final wasRequest = followRequested;
       await PostService.instance.toggleFollow(widget.profileId,
         following: hadEdge, privateAccount: data['account_visibility'] == 'private');
       if (mounted) {
@@ -143,7 +144,7 @@ class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
             const SnackBar(content: Text('Follow request sent.')));
         } else if (hadEdge) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(followRequested ? 'Follow request cancelled.' : 'Unfollowed.')));
+            SnackBar(content: Text(wasRequest ? 'Follow request cancelled.' : 'Unfollowed.')));
         }
       }
     } catch (_) {
