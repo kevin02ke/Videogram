@@ -52,6 +52,22 @@ jobs:
           s = s[:pos + 1] + '\n' + '\n'.join(missing) + s[pos + 1:]
           p.write_text(s)
           PY
+      - name: Protect app screens from screenshots and screen recording
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = list(Path('android/app/src/main/kotlin').rglob('MainActivity.kt'))
+          if not candidates:
+              raise SystemExit('MainActivity.kt not found; refusing to skip screen privacy protection.')
+          p = candidates[0]
+          s = p.read_text()
+          if 'FLAG_SECURE' not in s:
+              s = s.replace('import io.flutter.embedding.android.FlutterActivity',
+                            'import io.flutter.embedding.android.FlutterActivity\\nimport android.view.WindowManager')
+              s = s.replace('class MainActivity : FlutterActivity() {',
+                            'class MainActivity : FlutterActivity() {\\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\\n        super.onCreate(savedInstanceState)\\n        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)\\n    }')
+              p.write_text(s)
+          PY
       - name: Generate launcher icon PNG from vector
         run: |
           sudo apt-get update
