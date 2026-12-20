@@ -21,6 +21,12 @@ class _CommentsScreenState extends State<CommentsScreen> {
   @override
   void dispose() { controller.dispose(); super.dispose(); }
 
+  Future<void> reloadComments() async {
+    final next = PostService.instance.loadComments(widget.postId);
+    setState(() => comments = next);
+    await next;
+  }
+
   Future<void> send() async {
     final body = controller.text.trim();
     if (body.isEmpty || sending) return;
@@ -28,7 +34,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
     try {
       await PostService.instance.addComment(widget.postId, body);
       controller.clear();
-      setState(() => comments = PostService.instance.loadComments(widget.postId));
+      await reloadComments();
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not send comment.')));
@@ -47,7 +53,14 @@ class _CommentsScreenState extends State<CommentsScreen> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snapshot.hasError) return const Center(child: Text('Unable to load comments.'));
+          if (snapshot.hasError) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.cloud_off_outlined, size: 42),
+            const SizedBox(height: 10),
+            const Text('Unable to load comments.'),
+            const SizedBox(height: 8),
+            FilledButton.icon(onPressed: reloadComments,
+              icon: const Icon(Icons.refresh_rounded), label: const Text('Try again')),
+          ]));
           final items = snapshot.data ?? [];
           if (items.isEmpty) return const Center(child: Text('Be the first to comment.'));
           return ListView.builder(padding: const EdgeInsets.all(12), itemCount: items.length,
