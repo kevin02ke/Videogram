@@ -48,12 +48,12 @@ class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateM
 
   Future<void> deposit() async {
     final value = int.tryParse(amount.text.trim());
-    if (value == null || value < 9 || value > 150000) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a whole amount from KES 9 to KES 150,000.')));
+    if (value == null || value < 1 || value > 150000) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a whole amount from KES 1 to KES 150,000.')));
       return;
     }
     if (phone.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter your M-Pesa phone number.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter your mobile money phone number.')));
       return;
     }
     final confirmed = await showDialog<bool>(
@@ -79,7 +79,7 @@ class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateM
       // Keep the screen in a visibly active state while the customer approves the STK prompt.
       setState(() {
         actionMessage = result['customerMessage']?.toString()
-          ?? 'M-Pesa request sent. Approve it on your phone to complete the deposit.';
+          ?? 'Payment request sent. Approve it on your phone to complete the deposit.';
       });
 
       var waitingDialogOpen = true;
@@ -118,7 +118,7 @@ class _EarnScreenState extends State<EarnScreen> with SingleTickerProviderStateM
           builder: (dialogContext) => AlertDialog(
             icon: const Icon(Icons.error_outline_rounded, color: Colors.orangeAccent, size: 42),
             title: const Text('Deposit not completed'),
-            content: const Text('M-Pesa did not confirm this payment. No wallet credit was made. You can try again.'),
+            content: const Text('The payment was not confirmed. No wallet credit was made. You can try again.'),
             actions: [FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
           ),
         );
@@ -238,14 +238,14 @@ class _WalletTab extends StatelessWidget {
         const SizedBox(height: 8),
         TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount (KES)', prefixText: 'KES ')),
         const SizedBox(height: 10),
-        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'M-Pesa phone number', hintText: '07XXXXXXXX or 2547XXXXXXXX')),
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile money phone number', hintText: '07XXXXXXXX or 2547XXXXXXXX')),
         const SizedBox(height: 12),
         FilledButton.icon(onPressed: depositing || !configured ? null : onDeposit,
           icon: depositing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.phone_android),
-          label: Text(depositing ? 'Sending request...' : 'Pay with M-Pesa')),
+          label: Text(depositing ? 'Sending request...' : 'Pay securely')),
         if (!configured) Padding(padding: const EdgeInsets.only(top: 8), child: Text(
-          providers.isEmpty ? 'M-Pesa wallet payments are not enabled.' :
-          'M-Pesa is not currently enabled or configured. Contact Videogram support.',
+          providers.isEmpty ? 'Wallet payments are not enabled.' :
+          'Wallet payments are not currently enabled. Contact Videogram support.',
           style: const TextStyle(color: Colors.orangeAccent))),
         const SizedBox(height: 12),
         OutlinedButton.icon(
@@ -497,7 +497,7 @@ class _SecureTransactionWaitingDialogState extends State<_SecureTransactionWaiti
         const Text('Your transaction is protected',
           textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        Text('KES ${widget.amountKes} • M-Pesa deposit',
+        Text('KES ${widget.amountKes} • Wallet deposit',
           textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFF7890), fontWeight: FontWeight.w700)),
         const SizedBox(height: 14),
         const Text('Waiting for payment confirmation in real time. Please approve the STK prompt on your phone.',
