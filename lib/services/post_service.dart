@@ -9,7 +9,7 @@ class PostService {
 
   Future<List<Map<String, dynamic>>> loadFeed() async {
     final result = await client.from('posts')
-      .select('id, author_id, caption, media_urls, media_type, like_count, comment_count, created_at, profiles!posts_author_id_fkey(username, photo_url, verified_badge)')
+      .select('id, author_id, caption, media_urls, media_storage_paths, media_type, like_count, comment_count, created_at, profiles!posts_author_id_fkey(username, photo_url, verified_badge)')
       .eq('status', 'active').order('created_at', ascending: false).limit(40);
     return _attachViewerLikes(List<Map<String, dynamic>>.from(result));
   }
@@ -20,9 +20,20 @@ class PostService {
     final likes = await client.from('post_likes').select('post_id')
       .eq('user_id', userId).inFilter('post_id', ids);
     final likedIds = likes.map((row) => row['post_id'].toString()).toSet();
-    for (final post in posts) {
+    await Future.wait(posts.map((post) async {
+      final media = List<dynamic>.from(post['media_urls'] ?? const []);
+      final paths = List<dynamic>.from(post['media_storage_paths'] ?? const []);
+      final source = media.isNotEmpty ? media : paths;
+      post['media_urls'] = await Future.wait(source.map((item) async {
+        final value = item?.toString() ?? '';
+        if (value.isEmpty || value.startsWith('https://') || value.startsWith('http://')) {
+          return value;
+        }
+        // New post media is private; signed URLs are issued only after the post audience RLS check.
+        return await client.storage.from('VideogramPrivate').createSignedUrl(value, 900);
+      }));
       post['viewer_liked'] = likedIds.contains(post['id'].toString());
-    }
+    }));
     return posts;
   }
 
@@ -36,16 +47,15 @@ class PostService {
   Future<void> createPhotoPost({required String caption, required Uint8List bytes,
       required String extension, required String contentType}) async {
     final path = 'posts/$userId/${DateTime.now().microsecondsSinceEpoch}.$extension';
-    await client.storage.from('Videogram').uploadBinary(path, bytes,
+    await client.storage.from('VideogramPrivate').uploadBinary(path, bytes,
       fileOptions: FileOptions(contentType: contentType, upsert: false));
-    final url = client.storage.from('Videogram').getPublicUrl(path);
     try {
       await client.from('posts').insert({
         'author_id': userId, 'caption': caption.trim(), 'media_type': 'photo',
-        'media_urls': [url], 'media_storage_paths': [path],
+        'media_urls': [path], 'media_storage_paths': [path],
       });
     } catch (_) {
-      await client.storage.from('Videogram').remove([path]);
+      await client.storage.from('VideogramPrivate').remove([path]);
       rethrow;
     }
   }
@@ -152,7 +162,7 @@ class PostService {
 
   Future<List<Map<String, dynamic>>> loadUserPosts(String profileId) async {
     final rows = await client.from('posts')
-      .select('id, author_id, caption, media_urls, media_type, like_count, comment_count, created_at, profiles!posts_author_id_fkey(username, photo_url, verified_badge)')
+      .select('id, author_id, caption, media_urls, media_storage_paths, media_type, like_count, comment_count, created_at, profiles!posts_author_id_fkey(username, photo_url, verified_badge)')
       .eq('author_id', profileId).eq('status', 'active')
       .order('created_at', ascending: false).limit(60);
     return _attachViewerLikes(List<Map<String, dynamic>>.from(rows));
