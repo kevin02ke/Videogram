@@ -16,6 +16,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   @override
   void initState() { super.initState(); loadSuggestions(); }
   Future<void> loadSuggestions() async {
+    if (mounted) setState(() => loadingSuggestions = true);
     try {
       final result = await PostService.instance.loadPeopleYouMayKnow();
       if (mounted && search.text.trim().isEmpty) setState(() => profiles = result);
@@ -53,12 +54,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         ),
       )),
       Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: TextField(controller: search, onChanged: find,
+        child: TextField(controller: search, onChanged: (value) {
+          if (value.trim().isEmpty) { loadSuggestions(); } else { find(value); }
+        },
           decoration: InputDecoration(hintText: 'Search people by real name',
             prefixIcon: const Icon(Icons.search),
             suffixIcon: IconButton(onPressed: () {
               search.clear();
               setState(() => profiles = []);
+              loadSuggestions();
             }, icon: const Icon(Icons.close))))),
       if (loading) const LinearProgressIndicator(),
       if (error != null) Padding(padding: const EdgeInsets.all(16), child: Text(error!)),
@@ -104,6 +108,7 @@ class CreatorProfileScreen extends StatefulWidget {
 class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
   late Future<Map<String, dynamic>?> profile;
   bool following = false;
+  bool followRequested = false;
   bool followBusy = false;
   @override
   void initState() {
@@ -113,22 +118,32 @@ class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
   }
   Future<void> _loadFollowing() async {
     try {
-      final value = await PostService.instance.isFollowing(widget.profileId);
-      if (mounted) setState(() => following = value);
+      final value = await PostService.instance.followStatus(widget.profileId);
+      if (mounted) setState(() {
+        following = value == 'accepted';
+        followRequested = value == 'pending';
+      });
     } catch (_) {}
   }
   Future<void> _toggleFollow(Map<String, dynamic> data) async {
     if (followBusy) return;
     setState(() => followBusy = true);
     try {
-      final wasFollowing = following;
+      final hadEdge = following || followRequested;
       await PostService.instance.toggleFollow(widget.profileId,
-        following: wasFollowing, privateAccount: data['account_visibility'] == 'private');
+        following: hadEdge, privateAccount: data['account_visibility'] == 'private');
       if (mounted) {
-        setState(() => following = !wasFollowing);
-        if (!wasFollowing && data['account_visibility'] == 'private') {
+        final isPrivate = data['account_visibility'] == 'private';
+        setState(() {
+          following = !hadEdge && !isPrivate;
+          followRequested = !hadEdge && isPrivate;
+        });
+        if (!hadEdge && isPrivate) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Follow request sent.')));
+        } else if (hadEdge) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(followRequested ? 'Follow request cancelled.' : 'Unfollowed.')));
         }
       }
     } catch (_) {
@@ -177,7 +192,7 @@ class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
           ],
           const SizedBox(height: 18),
           FilledButton(onPressed: followBusy ? null : () => _toggleFollow(data),
-            child: Text(following ? 'Following' : 'Follow')),
+            child: Text(following ? 'Following' : followRequested ? 'Requested · Cancel' : 'Follow')),
         ]);
       },
     ),

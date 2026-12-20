@@ -106,11 +106,14 @@ class PostService {
     return List<Map<String, dynamic>>.from(profiles);
   }
 
-  Future<bool> isFollowing(String targetId) async {
+  Future<String?> followStatus(String targetId) async {
     final row = await client.from('follows').select('status')
-      .eq('follower_id', userId).eq('following_id', targetId).eq('status', 'accepted').maybeSingle();
-    return row != null;
+      .eq('follower_id', userId).eq('following_id', targetId).maybeSingle();
+    return row?['status']?.toString();
   }
+
+  Future<bool> isFollowing(String targetId) async =>
+      await followStatus(targetId) == 'accepted';
 
   Future<void> toggleFollow(String targetId, {required bool following,
       required bool privateAccount}) async {
