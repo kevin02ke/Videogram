@@ -598,6 +598,54 @@ class _VerifiedSubscriptionTabState extends State<_VerifiedSubscriptionTab> {
     if (accepted != true || !mounted) return;
     setState(() => busy = true);
     try {
+      final balanceData = await MonetizationService.instance.walletOverview();
+      final walletData = Map<String, dynamic>.from(balanceData['wallet'] ?? {});
+      final availableMinor = (walletData['availableMinorUnits'] as num?)?.toInt() ?? 0;
+      if (availableMinor < price * 100) {
+        final phoneController = TextEditingController();
+        final phoneNumber = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: Text('Recharge KES $price to continue'),
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Your wallet balance is not enough. We will request an exact KES $price recharge for $label, then continue automatically after payment is confirmed. You do not need to top up manually.'),
+              const SizedBox(height: 14),
+              TextField(controller: phoneController, keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Mobile money phone number', hintText: '07XXXXXXXX or 2547XXXXXXXX')),
+            ]),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+              FilledButton(onPressed: () {
+                if (phoneController.text.trim().isNotEmpty) Navigator.pop(dialogContext, phoneController.text.trim());
+              }, child: const Text('Recharge & continue')),
+            ],
+          ),
+        );
+        if (phoneNumber == null || phoneNumber.trim().isEmpty) return;
+        final payment = await MonetizationService.instance.deposit(amountKes: price, phone: phoneNumber);
+        final txId = payment['transactionId']?.toString();
+        var status = (payment['status']?.toString() ?? 'pending').toLowerCase();
+        if (txId == null || txId.isEmpty) throw Exception('Payment request could not be tracked. Please check your wallet before retrying.');
+        await showDialog<void>(context: context, barrierDismissible: false, builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.phone_android_rounded, size: 42),
+          title: const Text('Approve recharge on your phone'),
+          content: Text('A payment request for exactly KES $price has been sent. Enter your mobile money PIN; Videogram will continue to $label once payment is verified.'),
+          actions: [FilledButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('I understand'))]));
+        for (var attempt = 0; attempt < 18 && status == 'pending'; attempt++) {
+          await Future.delayed(const Duration(seconds: 4));
+          if (!mounted) return;
+          try {
+            final verified = await MonetizationService.instance.verifyTransactionStatus(txId);
+            status = (verified['status']?.toString() ?? 'pending').toLowerCase();
+          } catch (_) { /* keep checking while payment is awaiting gateway confirmation */ }
+        }
+        if (status != 'completed') {
+          throw Exception(status == 'failed' || status == 'cancelled' || status == 'timed_out'
+            ? 'Recharge was not confirmed. No subscription was purchased.'
+            : 'Recharge is still being verified. Your subscription has not yet been purchased; check wallet status before retrying.');
+        }
+      }
       final result = await MonetizationService.instance.purchaseVerifiedSubscription(tierKey);
       if (!mounted) return;
       setState(refresh);
