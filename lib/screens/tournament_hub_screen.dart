@@ -43,6 +43,21 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
     if (uid == null) return;
     setState(() => busy = true);
     try {
+      final fee = (t['entry_fee_minor_units'] as num?)?.toInt() ?? 0;
+      if (fee > 0 || t['is_cash_prize'] == true) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Paid entry or cash-prize tournaments are disabled until payment and compliance checks are approved.')));
+        return;
+      }
+      final deadline = DateTime.tryParse(t['registration_deadline']?.toString() ?? '');
+      if (deadline != null && deadline.isBefore(DateTime.now())) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Registration deadline has passed.')));
+        return;
+      }
+      final approved = await supabase.from('tournament_registrations').select('id').eq('tournament_id', t['id']).eq('status', 'approved');
+      if ((approved as List).length >= ((t['max_participants'] as num?)?.toInt() ?? 32)) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This tournament is full.')));
+        return;
+      }
       final profile = await supabase.from('profiles').select('username,full_name').eq('id', uid).maybeSingle();
       final approval = t['approval_required'] == true;
       await supabase.from('tournament_registrations').insert({
@@ -166,7 +181,9 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
             const SizedBox(height: 12),
             if (isOrganizer) const Text('Your draft / event', style: TextStyle(color: Colors.white60, fontSize: 12))
             else if (joined) const Text('Registration submitted / joined', style: TextStyle(color: Colors.lightGreenAccent, fontWeight: FontWeight.w700))
-            else if (!closed && status != 'draft') SizedBox(width: double.infinity, child: FilledButton(onPressed: busy ? null : () => join(t), child: Text(t['approval_required'] == true ? 'Request to join' : 'Join tournament'))),
+            else if (!closed && status != 'draft') SizedBox(width: double.infinity, child: FilledButton(
+              onPressed: busy || fee > 0 || t['is_cash_prize'] == true ? null : () => join(t),
+              child: Text(fee > 0 || t['is_cash_prize'] == true ? 'Paid entry unavailable' : t['approval_required'] == true ? 'Request to join' : 'Join tournament'))),
           ]));
       }));
   }
