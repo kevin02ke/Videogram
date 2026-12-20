@@ -38,7 +38,7 @@ class _AuthScreenState extends State<AuthScreen> {
         if (cleanUsername.length < 3 || cleanUsername.length > 30 || !usernameCharsAllowed) {
           throw AuthException('Username must be 3–30 characters using letters, numbers, dots or underscores.');
         }
-        final available = await auth.rpc('is_username_available',
+        final available = await Supabase.instance.client.rpc('is_username_available',
           params: {'candidate_username': cleanUsername});
         if (available != true) {
           throw AuthException('That username is already taken. Choose another one.');
