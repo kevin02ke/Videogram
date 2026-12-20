@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
@@ -7,6 +8,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:watermark_kit/watermark_kit.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
+import 'package:flutter/services.dart';
+import 'package:watermark_kit/watermark_kit.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../services/media_service.dart';
 
@@ -20,6 +24,7 @@ class _ReelComposerScreenState extends State<ReelComposerScreen> {
   final caption = TextEditingController();
   XFile? video;
   bool busy = false;
+  double publishProgress = 0;
   bool allowDownloads = true;
   String? error;
 
@@ -34,16 +39,40 @@ class _ReelComposerScreenState extends State<ReelComposerScreen> {
 
   Future<void> publish() async {
     if (video == null || busy) return;
-    setState(() { busy = true; error = null; });
+    setState(() { busy = true; error = null; publishProgress = 0; });
+    File? rendered;
+    StreamSubscription<double>? progressSub;
     try {
+      // Burn the animated Z3x/Videogram watermark into the actual uploaded video.
+      final watermark = (await rootBundle.load('assets/videogram_watermark.gif'))
+          .buffer.asUint8List();
+      final task = await WatermarkKit().composeVideo(
+        inputVideoPath: video!.path,
+        watermarkImage: watermark,
+        anchor: 'bottomRight',
+        margin: 24,
+        widthPercent: 0.30,
+        opacity: 0.92,
+        codec: 'h264',
+      );
+      progressSub = task.progress.listen((value) {
+        if (mounted) setState(() => publishProgress = value.clamp(0.0, 1.0).toDouble());
+      });
+      final result = await task.done;
+      rendered = File(result.path);
+      final watermarkedFile = XFile(result.path);
       final tags = RegExp(r'#([A-Za-z0-9_]+)').allMatches(caption.text)
         .map((match) => match.group(1)!).toSet().toList();
-      await MediaService.instance.createReel(file: video!, caption: caption.text,
-        hashtags: tags, allowDownloads: allowDownloads);
+      await MediaService.instance.createReel(file: watermarkedFile,
+        caption: caption.text, hashtags: tags, allowDownloads: allowDownloads);
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
-      if (mounted) setState(() => error = 'Could not publish reel. Check the video format, size and connection.');
-    } finally { if (mounted) setState(() => busy = false); }
+      if (mounted) setState(() => error = 'Could not process or publish reel. Check the video format, size and connection.');
+    } finally {
+      await progressSub?.cancel();
+      try { await rendered?.delete(); } catch (_) {}
+      if (mounted) setState(() { busy = false; publishProgress = 0; });
+    }
   }
 
   @override
@@ -80,8 +109,8 @@ class _ReelComposerScreenState extends State<ReelComposerScreen> {
         child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
       const SizedBox(height: 18),
       FilledButton(onPressed: video == null || busy ? null : publish,
-        child: busy ? const SizedBox(height: 20, width: 20,
-          child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Publish reel')),
+        child: busy ? SizedBox(height: 20, width: 20,
+          child: CircularProgressIndicator(strokeWidth: 2, value: publishProgress > 0 ? publishProgress : null)) : const Text('Publish reel')),
     ]),
   );
 }
