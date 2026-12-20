@@ -700,9 +700,9 @@ export async function handleInitiateWalletDeposit(req: Request): Promise<Respons
   const msisdn = normalizeKenyaMsisdn(String(body.phoneNumber || ""));
   const idempotencyKey = String(body.idempotencyKey || "").trim();
 
-  if (!Number.isInteger(amountKes) || amountKes < 9 || amountKes > 150000) {
+  if (!Number.isInteger(amountKes) || amountKes < 1 || amountKes > 150000) {
     return jsonResponse(
-      { error: "Amount must be a whole KES integer between KES 9 and KES 150,000." },
+      { error: "Amount must be a whole KES integer between KES 1 and KES 150,000." },
       400
     );
   }
