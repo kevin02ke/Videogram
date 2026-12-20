@@ -61,8 +61,16 @@ class _TournamentMatchesScreenState extends State<TournamentMatchesScreen> with 
         if(roundPlayers.length.isOdd)roundPlayers.add({'player_uid':null,'username':'BYE'});
         for(var i=0;i<roundPlayers.length~/2;i++){
           final a=roundPlayers[i*2],b=roundPlayers[i*2+1];
-          if(a['player_uid']==null||b['player_uid']==null)continue;
-          rows.add(_matchRow(1,i+1,a,b));
+          final row = _matchRow(1,rows.length+1,a,b);
+          if(a['player_uid']==null||b['player_uid']==null){
+            // Automatically advance the participant who received a first-round BYE.
+            row['status']='completed';
+            row['winner_uid']=a['player_uid']??b['player_uid'];
+            row['player_a_score']=null;
+            row['player_b_score']=null;
+            row['result_confirmed_at']=DateTime.now().toUtc().toIso8601String();
+          }
+          rows.add(row);
         }
       }
       if(rows.isEmpty)throw Exception('Could not make fixtures for these participants.');

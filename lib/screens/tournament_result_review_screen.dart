@@ -46,6 +46,7 @@ class _TournamentResultReviewScreenState extends State<TournamentResultReviewScr
         final a=m['player_a_uid'],b=m['player_b_uid'];
         final winner=sa>sb?a:sb>sa?b:null;
         await db.from('tournament_matches').update({'player_a_score':sa,'player_b_score':sb,'winner_uid':winner,'status':'completed','result_confirmed_at':DateTime.now().toUtc().toIso8601String()}).eq('id',report['match_id']);
+        await advanceKnockoutRound(report['tournament_id'].toString(), (m['round_number'] as num?)?.toInt() ?? 1);
         await recalculate(report['tournament_id'].toString());
       }else if(decision=='disputed'){
         await db.from('tournament_matches').update({'status':'disputed'}).eq('id',report['match_id']);
@@ -54,6 +55,52 @@ class _TournamentResultReviewScreenState extends State<TournamentResultReviewScr
       await load();
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Review failed: ${e.toString().replaceFirst('Exception: ','')}')));}
     finally{noteController.dispose();if(mounted)setState(()=>busy=false);}
+  }
+
+  Future<void> advanceKnockoutRound(String tournamentId,int completedRound)async{
+    final tournament=await db.from('tournaments').select('format').eq('id',tournamentId).maybeSingle();
+    if(tournament?['format']!='knockout')return;
+    final raw=await db.from('tournament_matches')
+      .select('id,match_number,status,winner_uid,player_a_uid,player_b_uid,player_a_username,player_b_username')
+      .eq('tournament_id',tournamentId).eq('round_number',completedRound).order('match_number');
+    final roundMatches=List<Map<String,dynamic>>.from(raw);
+    if(roundMatches.isEmpty||roundMatches.any((match)=>match['status']!='completed'))return;
+    final winners=<Map<String,dynamic>>[];
+    for(final match in roundMatches){
+      final uid=match['winner_uid']?.toString();
+      if(uid==null||uid.isEmpty)return;
+      final username=uid==match['player_a_uid']?.toString()
+        ?match['player_a_username']?.toString()??'Player'
+        :match['player_b_username']?.toString()??'Player';
+      winners.add({'uid':uid,'username':username});
+    }
+    // One winner means the final has already completed; otherwise make the next round.
+    if(winners.length<=1)return;
+    final nextRound=completedRound+1;
+    final existing=await db.from('tournament_matches').select('id')
+      .eq('tournament_id',tournamentId).eq('round_number',nextRound);
+    if((existing as List).isNotEmpty)return;
+    final rows=<Map<String,dynamic>>[];
+    for(var i=0;i<winners.length;i+=2){
+      final playerA=winners[i];
+      final playerB=i+1<winners.length?winners[i+1]:null;
+      final isBye=playerB==null;
+      rows.add({
+        'id':'match_${tournamentId}_${nextRound}_${rows.length+1}',
+        'tournament_id':tournamentId,'round_number':nextRound,'match_number':rows.length+1,
+        'player_a_uid':playerA['uid'],'player_b_uid':playerB?['uid'],
+        'player_a_username':playerA['username'],'player_b_username':playerB?['username']??'BYE',
+        'status':isBye?'completed':'scheduled','winner_uid':isBye?playerA['uid']:null,
+        'player_a_score':null,'player_b_score':null,
+        'result_confirmed_at':isBye?DateTime.now().toUtc().toIso8601String():null,
+      });
+    }
+    try{
+      await db.from('tournament_matches').insert(rows);
+    }on PostgrestException catch(error){
+      // A concurrent staff approval may have created this round already.
+      if(error.code!='23505')rethrow;
+    }
   }
 
   Future<void> recalculate(String tournamentId)async{
