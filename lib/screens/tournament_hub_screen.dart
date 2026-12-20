@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'tournament_matches_screen.dart';
+import 'tournament_result_review_screen.dart';
 
 class TournamentHubScreen extends StatefulWidget {
   const TournamentHubScreen({super.key});
@@ -140,7 +142,7 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
   bool isMine(Map<String, dynamic> t) => joinedIds.contains(t['id'].toString()) || t['organizer_uid'] == supabase.auth.currentUser?.id;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Tournament Hub'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))],
+    appBar: AppBar(title: const Text('Tournament Hub'), actions: [IconButton(tooltip: 'Review results (staff)', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TournamentResultReviewScreen())), icon: const Icon(Icons.fact_check_outlined)), IconButton(onPressed: load, icon: const Icon(Icons.refresh))],
       bottom: TabBar(controller: tabs, tabs: const [Tab(text: 'Discover'), Tab(text: 'My tournaments')])),
     floatingActionButton: FloatingActionButton.extended(onPressed: busy ? null : hostDraft, icon: const Icon(Icons.sports_esports), label: const Text('Host a tournament')),
     body: loading ? const Center(child: CircularProgressIndicator()) : error != null
@@ -179,6 +181,9 @@ class _TournamentHubScreenState extends State<TournamentHubScreen> with SingleTi
               _meta(Icons.payments_outlined, fee == 0 ? 'Free entry' : 'Paid entry'),
             ]),
             const SizedBox(height: 12),
+            if (status != 'draft') SizedBox(width: double.infinity, child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TournamentMatchesScreen(tournament: t))),
+              icon: const Icon(Icons.leaderboard_outlined), label: const Text('Fixtures & standings'))),
             if (isOrganizer) const Text('Your draft / event', style: TextStyle(color: Colors.white60, fontSize: 12))
             else if (joined) const Text('Registration submitted / joined', style: TextStyle(color: Colors.lightGreenAccent, fontWeight: FontWeight.w700))
             else if (!closed && status != 'draft') SizedBox(width: double.infinity, child: FilledButton(
