@@ -25,6 +25,22 @@ class MonetizationService {
   Future<Map<String, dynamic>> verifyTransactionStatus(String transactionId) =>
       _edge('verifyTransactionStatus', {'transactionId': transactionId});
   Future<Map<String, dynamic>> creatorDashboard() => _edge('getCreatorDashboard');
+  Future<Map<String, dynamic>> giftStoreAndReceipts() => _edge('getGiftStoreAndReceipts');
+
+  Future<Map<String, dynamic>> sendVirtualGift({required String giftId, required String recipientUid, required int quantity, String? targetContentId}) =>
+      _edge('sendVirtualGift', {
+        'giftId': giftId, 'recipientUid': recipientUid, 'quantity': quantity,
+        'targetContentId': targetContentId, 'acknowledgedDisclosure': true,
+      });
+
+  Future<Map<String, dynamic>> getWithdrawals() => _edge('getWithdrawals');
+
+  Future<Map<String, dynamic>> requestMpesaWithdrawal({required int amountKes, required String phoneNumber, required String payoutFullName}) =>
+      _edge('requestMpesaWithdrawal', {
+        'amountKes': amountKes, 'phoneNumber': phoneNumber.trim(),
+        'payoutFullName': payoutFullName.trim(),
+      });
+
   Future<Map<String, dynamic>> rewardsHub() => _edge('getRewardsHubAndLeaderboards');
   Future<Map<String, dynamic>> enterCompetition(String id) => _edge('enterRewardCompetition', {'competitionId': id});
 

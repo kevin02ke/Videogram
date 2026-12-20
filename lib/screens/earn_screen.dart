@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/monetization_service.dart';
+import 'creator_financial_screens.dart';
 import 'escrow_screen.dart';
 
 class EarnScreen extends StatefulWidget {
@@ -302,6 +303,16 @@ class _CreatorTab extends StatelessWidget {
           ]),
         ])));
       }),
+      Card(child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+        Expanded(child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GiftStoreScreen())),
+          icon: const Icon(Icons.card_giftcard_outlined), label: const Text('Gift store'))),
+        const SizedBox(width: 8),
+        Expanded(child: FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreatorWithdrawalScreen())),
+          icon: const Icon(Icons.payments_outlined), label: const Text('Withdraw'))),
+      ]))),
+      const SizedBox(height: 12),
       const SizedBox(height: 12),
       FutureBuilder<Map<String, dynamic>>(future: rewards, builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));

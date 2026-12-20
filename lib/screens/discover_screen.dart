@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/post_service.dart';
 import 'tournament_hub_screen.dart';
+import 'creator_financial_screens.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
@@ -194,6 +195,10 @@ class _CreatorProfileScreenState extends State<CreatorProfileScreen> {
           const SizedBox(height: 18),
           FilledButton(onPressed: followBusy ? null : () => _toggleFollow(data),
             child: Text(following ? 'Following' : followRequested ? 'Requested · Cancel' : 'Follow')),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => GiftStoreScreen(recipientUid: widget.profileId, recipientName: username))),
+            icon: const Icon(Icons.card_giftcard_outlined), label: const Text('Send gift')),
         ]);
       },
     ),
