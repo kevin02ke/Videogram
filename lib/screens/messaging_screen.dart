@@ -201,6 +201,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
   late Future<List<Map<String, dynamic>>> messages;
   RealtimeChannel? channel;
   bool sending = false;
+  String themeColor = '#81364A';
+  DateTime? peerReadAt;
+  static const chatThemes = ['#81364A', '#2563EB', '#059669', '#7C3AED', '#DB2777', '#D97706', '#374151'];
+  Color get bubbleTheme => Color(int.parse(themeColor.substring(1), radix: 16) + 0xFF000000);
   final AudioRecorder voiceRecorder = AudioRecorder();
   bool recordingVoice = false;
   bool cancelVoice = false;
@@ -214,6 +218,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
     super.initState();
     messages = MessagingService.instance.loadMessages(widget.conversationId);
     MessagingService.instance.markRead(widget.conversationId);
+    _loadConversationTheme();
+    _loadPeerReadAt();
     channel = Supabase.instance.client.channel('videogram-chat-${widget.conversationId}')
       .onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'messages',
         filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'conversation_id', value: widget.conversationId),
@@ -221,11 +227,47 @@ class _ConversationScreenState extends State<ConversationScreen> {
       .subscribe();
   }
 
+  Future<void> _loadConversationTheme() async {
+    try {
+      final row = await Supabase.instance.client.from('conversations').select('theme_color').eq('id', widget.conversationId).single();
+      if (mounted) setState(() => themeColor = row['theme_color']?.toString() ?? '#81364A');
+    } catch (_) {}
+  }
+
+  Future<void> _loadPeerReadAt() async {
+    try {
+      final rows = await Supabase.instance.client.from('conversation_participants').select('last_read_at')
+        .eq('conversation_id', widget.conversationId).neq('user_id', me).order('last_read_at', ascending: false).limit(1);
+      final value = rows.isNotEmpty ? rows.first['last_read_at'] : null;
+      if (mounted) setState(() => peerReadAt = value == null ? null : DateTime.tryParse(value.toString()));
+    } catch (_) {}
+  }
+
+  Future<void> _chooseTheme() async {
+    await showModalBottomSheet<void>(context: context, builder: (sheetContext) => SafeArea(child: Padding(
+      padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Chat theme', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 18), Wrap(spacing: 18, runSpacing: 18, children: chatThemes.map((hex) => GestureDetector(
+          onTap: () async {
+            Navigator.pop(sheetContext);
+            try {
+              await Supabase.instance.client.from('conversations').update({'theme_color': hex}).eq('id', widget.conversationId);
+              if (mounted) setState(() => themeColor = hex);
+            } catch (error) {
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save chat theme: $error')));
+            }
+          }, child: CircleAvatar(radius: 25, backgroundColor: Color(int.parse(hex.substring(1), radix: 16) + 0xFF000000),
+            child: themeColor == hex ? const Icon(Icons.check, color: Colors.white) : null),
+        )).toList()),
+      ]))));
+  }
+
   Future<void> reload() async {
     final next = MessagingService.instance.loadMessages(widget.conversationId);
     setState(() => messages = next);
     await next;
     await MessagingService.instance.markRead(widget.conversationId);
+    await _loadPeerReadAt();
   }
 
   Future<void> send() async {
@@ -362,6 +404,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis), actions: [
+      IconButton(tooltip: 'Chat theme', onPressed: _chooseTheme, icon: const Icon(Icons.palette_outlined)),
       IconButton(tooltip: 'Audio call', onPressed: () => startCall(video: false), icon: const Icon(Icons.call)),
       IconButton(tooltip: 'Video call', onPressed: () => startCall(video: true), icon: const Icon(Icons.videocam)),
     ]),
@@ -382,7 +425,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
               child: GestureDetector(onDoubleTap: () => react(item['id'].toString()),
                 child: Container(margin: const EdgeInsets.symmetric(vertical: 4), padding: const EdgeInsets.all(12),
                   constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .78),
-                  decoration: BoxDecoration(color: mine ? const Color(0xFF81364A) : const Color(0xFF202633),
+                  decoration: BoxDecoration(color: mine ? bubbleTheme : const Color(0xFF202633),
                     borderRadius: BorderRadius.circular(16)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (!mine) Text(item['profiles']?['username']?.toString() ?? '', style: const TextStyle(color: Colors.white70, fontSize: 11)),
@@ -397,7 +440,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
                       const Text('Voice note is unavailable'),
 
                     if (body.isNotEmpty) Text(body),
-                    Text(item['is_unsent'] == true ? 'Message removed' : '', style: const TextStyle(fontSize: 10, color: Colors.white54)),
+                    if (mine) Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(item['is_unsent'] == true ? 'Message removed' : '', style: const TextStyle(fontSize: 10, color: Colors.white54)),
+                      const SizedBox(width: 4),
+                      Icon(peerReadAt != null && DateTime.tryParse(item['created_at']?.toString() ?? '') != null &&
+                        !DateTime.parse(item['created_at'].toString()).isAfter(peerReadAt!) ? Icons.done_all : Icons.done,
+                        size: 14, color: peerReadAt != null && DateTime.tryParse(item['created_at']?.toString() ?? '') != null &&
+                        !DateTime.parse(item['created_at'].toString()).isAfter(peerReadAt!) ? Colors.lightBlueAccent : Colors.white70),
+                    ]),
                   ]),
                 )),
             );
