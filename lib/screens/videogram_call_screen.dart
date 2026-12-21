@@ -56,7 +56,7 @@ class _VideogramCallScreenState extends State<VideogramCallScreen> {
       };
       _pc!.onIceCandidate = (candidate) {
         if (candidate.candidate != null) {
-          _send('ice', {'candidate': candidate.candidate, 'sdpMid': candidate.sdpMid,
+          _send('ice_candidate', {'candidate': candidate.candidate, 'sdpMid': candidate.sdpMid,
             'sdpMLineIndex': candidate.sdpMLineIndex});
         }
       };
@@ -117,13 +117,12 @@ class _VideogramCallScreenState extends State<VideogramCallScreen> {
           for (final ice in _pendingIce) { await pc.addCandidate(ice); }
           _pendingIce.clear();
           break;
-        case 'ice':
+        case 'ice_candidate':
           final candidate = RTCIceCandidate(data['candidate'], data['sdpMid'], data['sdpMLineIndex']);
           if (!_hasRemoteDescription) { _pendingIce.add(candidate); }
           else { await pc.addCandidate(candidate); }
           break;
         case 'hangup':
-        case 'reject':
           if (mounted) Navigator.of(context).pop();
           break;
       }
@@ -143,7 +142,7 @@ class _VideogramCallScreenState extends State<VideogramCallScreen> {
 
   Future<void> _end({bool reject = false}) async {
     try {
-      await _send(reject ? 'reject' : 'hangup', {});
+      await _send('hangup', {'rejected': reject});
       await Supabase.instance.client.from('calls').update({'status': reject ? 'rejected' : 'ended',
         'updated_at': DateTime.now().toUtc().toIso8601String()}).eq('id', widget.callId);
     } catch (_) {}
