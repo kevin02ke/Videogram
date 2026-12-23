@@ -465,24 +465,21 @@ class _ConversationScreenState extends State<ConversationScreen> {
           if (composer.text.trim().isNotEmpty)
             IconButton(onPressed: sending ? null : send, icon: const Icon(Icons.send, color: Color(0xFFFF3158)))
           else
-            GestureDetector(
-              onLongPressStart: sending ? null : (_) => startVoiceRecording(),
-              onLongPressMoveUpdate: (details) {
-                if (details.offsetFromOrigin.dx < -90 && !cancelVoice) setState(() => cancelVoice = true);
-                if (details.offsetFromOrigin.dx >= -90 && cancelVoice) setState(() => cancelVoice = false);
-              },
-              onLongPressEnd: (_) => finishVoiceRecording(discard: cancelVoice),
-              child: Container(width: 48, height: 48, decoration: BoxDecoration(
-                color: const Color(0xFFFF3158), borderRadius: BorderRadius.circular(24)),
-                child: const Icon(Icons.mic, color: Colors.white)),
+            IconButton(
+              tooltip: 'Start voice note',
+              onPressed: sending ? null : startVoiceRecording,
+              icon: const Icon(Icons.mic, color: Color(0xFFFF3158), size: 30),
             ),
         ] else Expanded(child: Row(children: [
           Icon(cancelVoice ? Icons.delete_outline : Icons.mic, color: cancelVoice ? Colors.orangeAccent : const Color(0xFFFF3158)),
           const SizedBox(width: 8),
-          Text(cancelVoice ? 'Release to cancel' : 'Recording ${voiceElapsed.inMinutes.toString().padLeft(2, '0')}:${(voiceElapsed.inSeconds % 60).toString().padLeft(2, '0')}',
-            style: TextStyle(color: cancelVoice ? Colors.orangeAccent : Colors.white)),
-          const Spacer(),
-          const Text('Release to send', style: TextStyle(color: Colors.white54, fontSize: 12)),
+          Expanded(child: Text(cancelVoice ? 'Cancel voice note' : 'Recording ${voiceElapsed.inMinutes.toString().padLeft(2, '0')}:${(voiceElapsed.inSeconds % 60).toString().padLeft(2, '0')}',
+            style: TextStyle(color: cancelVoice ? Colors.orangeAccent : Colors.white))),
+          IconButton(
+            tooltip: cancelVoice ? 'Discard recording' : 'Send voice note',
+            onPressed: sending ? null : () => finishVoiceRecording(discard: cancelVoice),
+            icon: Icon(cancelVoice ? Icons.delete_outline : Icons.send, color: cancelVoice ? Colors.orangeAccent : const Color(0xFFFF3158)),
+          ),
         ])),
       ]))),
     ]),
